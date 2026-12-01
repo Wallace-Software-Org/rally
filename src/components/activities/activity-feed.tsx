@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import SiteFooter from "@/components/nav/site-footer";
+import { toKnownSport } from "@/lib/utils/sport-config";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ActivityWithParticipants, JoinResult } from "@/types";
 import { joinActivity, leaveActivity } from "@/lib/actions/activities";
@@ -191,7 +192,8 @@ export default function ActivityFeed({
   const baseFiltered = activitiesWithLocalParticipation.filter(
     (a) =>
       (sports.length === 0 ||
-        sports.some((s) => s.toLowerCase() === a.sport.toLowerCase())) &&
+        // toKnownSport: an activity no longer in the list matches "Other".
+        sports.some((s) => s.toLowerCase() === toKnownSport(a.sport))) &&
       withinDistance(a) &&
       matchesShow(a),
   );
@@ -465,8 +467,10 @@ export default function ActivityFeed({
           <div className="xl:hidden flex-1 overflow-y-auto">
             {/* min-h-full column: a short list pushes the footer to the
                 bottom of the scroll area, a long one leaves it after the
-                last card. The Post bar is a flex sibling below this scroll
-                area, so it never covers the footer; py-3 is the gap above it. */}
+                last card. The list has no bottom padding, so the footer's own
+                py-3 sets equal space above and below the links. The Post bar
+                is a flex sibling below this scroll area (not an overlay), so
+                it never covers the footer and needs no extra clearance. */}
             <div className="min-h-full flex flex-col">
               <div className="w-full max-w-5xl mx-auto px-4">
                 {locationBar && <div className="pt-4">{locationBar}</div>}
@@ -484,7 +488,7 @@ export default function ActivityFeed({
                     action={feedEmptyState.action}
                   />
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 py-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-4">
                     {listActivities.map((a) => (
                       <div
                         key={a.id}
@@ -537,7 +541,7 @@ export default function ActivityFeed({
                 {/* Scrollable card area */}
                 <div className="flex-1 overflow-y-auto">
                   <div className="min-h-full flex flex-col">
-                    <div className="px-6 py-4">
+                    <div className="px-6 pt-4">
                       {locationBar && <div className="mb-3">{locationBar}</div>}
 
                       {!userId && !feedEmptyState && (

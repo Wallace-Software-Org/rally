@@ -42,7 +42,7 @@ Supabase (auth + postgres + realtime). Mapbox GL. Deployed on Vercel at rallytim
 - Primary accent teal: #4A9B8E (canonical, also share card background). NOTE: an older #1D9E75 exists in stale notes; #4A9B8E is correct.
 - Logo: green dot + Rally wordmark, font-weight 600
 - Cards: beige surface bg, 0.5px borders, rounded
-- Sport tags: fixed predefined list with distinct color pills, plus neutral gray "Other". No custom/dynamic tags. Tag palette lives intentionally in sport-config.ts (per-sport data, not brand tokens) pending Supabase migration.
+- Activity pills: fixed predefined list, all rendered teal (tag-teal) via the shared ActivityPill. "Other", and any stored activity no longer in the list, render as the neutral gray "Other" pill (tag-neutral). No per-activity colors, no custom/dynamic tags.
 - Buttons: see tier system below
 
 ## Design tokens (globals.css @theme)
@@ -75,7 +75,7 @@ Buttons:
 - btn-tier-danger: destructive, muted red
 - btn-tier-private: private actions, warm-muted bg / warm text / warm border
 
-Tags: tag-teal, tag-warm, tag-private
+Tags: tag-teal (all listed activity pills), tag-neutral (gray "Other" pill and unlisted fallback), tag-warm, tag-private
 
 Form: field-base (shared input shell: full width, rounded-xl, brand border, input bg, focus ring ring-[1.5px] ring-brand-teal), field-label, field-error
 
@@ -185,7 +185,7 @@ join_activity(uuid) function: SECURITY DEFINER, locks the activity row, checks s
 - Feed distance: browser geolocation on user interaction only; on grant coords are written to profiles.lat/lng (logged-in); falls back to stored profile coords; Distance pill stays visible and interactive in every state. Default 100 mi. Radius filtering is client-side for now (server-side is backlogged for scale).
 - Private activities are unlisted, not truly private: any authenticated user with the invite link can view and join; excluded from the public feed. Logged-out visitors see a login prompt.
 - profiles.sports text[] is source of truth for activity preferences
-- Activities list hardcoded in src/lib/utils/sport-config.ts; Supabase lookup migration planned when stable
+- Activities list hardcoded in src/lib/utils/sport-config.ts (SPORTS_LIST, no per-activity colors): Running, Walking, Hiking, Camping, Gym, Yoga, Cycling, Pickleball, Tennis, Swimming, Soccer, Basketball, Golf, Pilates, Paddleboard, Other. Boxing was removed; old rows that still hold it (or any unlisted value) fall back to Other via toKnownSport everywhere (pills, detail title, share card phrase, Activities filter), and edit/duplicate/repeat prefill them as Other. profiles.sports entries not in the list are filtered out on read (filterKnownSports), so they drop on the next profile save; validation (isValidSport) rejects them on every save path. Supabase lookup migration planned when stable
 - Repeat opens the create form PREFILLED from the source activity (title exact, all fields), dated to the next future occurrence of the source weekday/time via nextWeeklyOccurrence(). It never inserts directly. DST-naive (fine for Phoenix, revisit for multi-market).
 - Cancel is a status change to 'cancelled', never a delete. Lives in the edit page danger zone, not on cards. Cancelled activities are excluded from the feed and from joining; cards show struck title + Cancelled tag + "N people had joined".
 - Profile: Hosting tab is first and DEFAULT for all viewers (owner and visitor). Hosting tab = management hub (Upcoming/Past sections, past collapsed, richer cards with Edit / Copy link / Group chat / Share to Story). Attending mirrors it read-only (host line, quiet Leave with confirm). Non-owners see a read-only list with cancelled hidden. Tab counts = upcoming non-cancelled only.

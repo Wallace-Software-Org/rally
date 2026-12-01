@@ -1,9 +1,4 @@
-import { SPORTS_LIST } from "@/lib/utils/sport-config";
-
-// Sports are stored lowercase; "All" is a filter sentinel, not a real sport.
-const SPORT_KEYS = new Set(
-  SPORTS_LIST.filter((s) => s !== "All").map((s) => s.toLowerCase()),
-);
+import { isKnownSport } from "@/lib/utils/sport-config";
 
 export const TITLE_MAX = 120;
 export const DESCRIPTION_MIN = 20;
@@ -12,8 +7,10 @@ export const LOCATION_MAX = 200;
 export const MAX_PARTICIPANTS_MIN = 2;
 export const MAX_PARTICIPANTS_MAX = 20;
 
+// Only activities in the current list are accepted on save. A removed one
+// (e.g. Boxing) is rejected here even though old rows may still hold it.
 export function isValidSport(sport: string): boolean {
-  return SPORT_KEYS.has(sport.trim().toLowerCase());
+  return isKnownSport(sport);
 }
 
 export type ActivityInput = {

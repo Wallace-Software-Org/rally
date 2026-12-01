@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import { cancelActivity } from "@/lib/actions/activities";
-import { getSportLabel, SPORTS_LIST } from "@/lib/utils/sport-config";
+import {
+  getSportLabel,
+  SPORTS_LIST,
+  toKnownSport,
+} from "@/lib/utils/sport-config";
 import DatePicker from "@/components/ui/date-picker";
 import TimePicker from "@/components/ui/time-picker";
 import Select from "@/components/ui/select";
@@ -202,11 +206,10 @@ export default function ActivityForm({
   const parsedEndsAt = parseDateParts(initialData.ends_at);
 
   const [title, setTitle] = useState(initialData.title ?? "");
-  const initialSportKey = (initialData.sport?.trim() ?? "").toLowerCase();
+  // A prefilled activity no longer in the list (edit, duplicate, repeat of an
+  // old row) selects "Other", matching how its pill renders.
   const [selectedSport, setSelectedSport] = useState(
-    SPORT_ITEMS.some((item) => item.toLowerCase() === initialSportKey)
-      ? initialSportKey
-      : "",
+    initialData.sport?.trim() ? toKnownSport(initialData.sport) : "",
   );
   const [description, setDescription] = useState(initialData.description ?? "");
   const [date, setDate] = useState(startsAtParts.date);

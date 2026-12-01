@@ -88,6 +88,14 @@ body {
   border: 1px solid color-mix(in srgb, var(--color-brand-teal) 60%, transparent);
 }
 
+/* Neutral gray pill: the "Other" activity, and any stored activity no longer in
+   the list (see toKnownSport in sport-config.ts). Same shape as tag-teal. */
+@utility tag-neutral {
+  background-color: color-mix(in srgb, var(--color-brand-muted) 8%, transparent);
+  color: var(--color-brand-muted);
+  border: 1px solid color-mix(in srgb, var(--color-brand-muted) 40%, transparent);
+}
+
 @utility tag-warm {
   background-color: var(--color-brand-warm-muted);
   color: var(--color-brand-warm);

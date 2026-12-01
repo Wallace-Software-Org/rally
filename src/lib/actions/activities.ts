@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { redirect, RedirectType } from "next/navigation";
-import { SPORTS_LIST } from "@/lib/utils/sport-config";
+import { SPORT_KEYS } from "@/lib/utils/sport-config";
 import { nextWeeklyOccurrence } from "@/lib/utils/next-occurrence";
 import { validateActivityInput } from "@/lib/utils/activity-validation";
 import { requireUser } from "@/lib/actions/require-user";
@@ -15,12 +15,6 @@ import {
   notifyParticipantJoined,
   notifyParticipantLeft,
 } from "@/lib/email/notify";
-
-const PREDEFINED_SPORTS = new Set(
-  SPORTS_LIST.filter((sport) => sport !== "All").map((sport) =>
-    sport.toLowerCase(),
-  ),
-);
 
 function normalizeExternalLink(link: string | null | undefined): string | null {
   const value = link?.trim();
@@ -41,7 +35,7 @@ function normalizeExternalLink(link: string | null | undefined): string | null {
 function normalizeSport(sport: string): string {
   const key = sport.trim().toLowerCase();
   if (!key) throw new Error("Sport is required");
-  if (!PREDEFINED_SPORTS.has(key)) throw new Error("Invalid sport");
+  if (!SPORT_KEYS.has(key)) throw new Error("Invalid sport");
   return key;
 }
 

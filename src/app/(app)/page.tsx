@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getActivities } from "@/lib/queries/activities";
 import { hasAcceptedWaiver } from "@/lib/queries/waivers";
 import ActivityFeed from "@/components/activities/activity-feed";
+import { filterKnownSports } from "@/lib/utils/sport-config";
 
 // profiles.lat/lng are column-restricted to the row's own owner (see
 // supabase/migrations/20261015120000_restrict_profile_coordinates.sql) — a
@@ -53,7 +54,9 @@ export default async function HomePage() {
         activities={activities}
         userId={user?.id ?? null}
         participantWaiverAccepted={participantWaiverAccepted}
-        userActivities={(sportsResult.data?.sports as string[]) ?? []}
+        userActivities={filterKnownSports(
+          (sportsResult.data?.sports as string[]) ?? [],
+        )}
         profileLat={coords?.lat ?? null}
         profileLng={coords?.lng ?? null}
       />

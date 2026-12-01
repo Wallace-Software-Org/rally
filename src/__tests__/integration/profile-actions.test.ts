@@ -85,6 +85,24 @@ describe("updateProfile validation", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("rejects Boxing, which was removed from the list, without writing", async () => {
+    const update = vi.fn();
+    mockFrom.mockReturnValue({
+      select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null }) }) }),
+      update,
+    });
+    const res = await updateProfile({ ...base, sports: ["running", "Boxing"] });
+    expect(res.error).toBe("Choose activities from the list");
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("accepts Camping", async () => {
+    const rows = stubWrite();
+    const res = await updateProfile({ ...base, sports: ["hiking", "camping"] });
+    expect(res.error).toBeNull();
+    expect(rows[0].sports).toEqual(["hiking", "camping"]);
+  });
+
   it("rejects an over-long bio", async () => {
     mockFrom.mockReturnValue({
       select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null }) }) }),

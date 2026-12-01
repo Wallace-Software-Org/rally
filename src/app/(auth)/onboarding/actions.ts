@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { isValidSport } from '@/lib/utils/activity-validation'
 
 export async function createProfile({
   full_name,
@@ -22,6 +23,11 @@ export async function createProfile({
   } = await supabase.auth.getUser()
 
   if (!user) return { error: 'Not authenticated' }
+
+  // Same rule as updateProfile: only activities in the current list.
+  if (!sports.every(isValidSport)) {
+    return { error: 'Choose activities from the list' }
+  }
 
   const { error } = await supabase.from('profiles').upsert({
     id: user.id,

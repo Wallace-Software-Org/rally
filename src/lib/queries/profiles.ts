@@ -9,6 +9,7 @@ import type {
 } from "@/types";
 import type { Database } from "@/types/supabase";
 import { toVisibility } from "@/lib/utils/visibility";
+import { filterKnownSports } from "@/lib/utils/sport-config";
 
 type ActivityRow = Database["public"]["Tables"]["activities"]["Row"];
 type ParticipantRow = Database["public"]["Tables"]["participants"]["Row"];
@@ -56,7 +57,11 @@ export async function getProfileById(userId: string) {
     )
     .eq("id", userId)
     .single();
-  return data;
+  // Activities no longer in the list are ignored on display; the edit form
+  // seeds from this, so they also drop off on the next save.
+  return data
+    ? { ...data, sports: data.sports ? filterKnownSports(data.sports) : null }
+    : null;
 }
 
 // Lean username lookup for the personal feed at /feed/[username]. Same
@@ -162,7 +167,7 @@ export async function getProfileByUsername(
 
   return {
     ...profile,
-    sports: profile.sports ?? [],
+    sports: filterKnownSports(profile.sports ?? []),
     hosted_count: hostedCount ?? 0,
     attended_count: attendedCount ?? 0,
     going,
