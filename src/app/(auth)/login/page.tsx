@@ -24,27 +24,31 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-brand-bg px-6">
-      <div className="flex flex-col items-center w-full max-w-xs gap-10">
-        <div className="flex flex-col items-center gap-4">
+    // pb-[10vh] lifts the centered group slightly above the true middle
+    // (optical centering). Spacing inside the group is set per step below.
+    <main className="min-h-screen flex items-center justify-center bg-brand-bg px-6 pb-[10vh]">
+      <div className="flex flex-col items-center w-full max-w-xs">
+        <div className="flex flex-col items-center">
           <div className="flex items-center gap-2.5">
             <Logo size={24} />
             <span className="text-2xl font-bold tracking-tight text-brand-text">
               Rally
             </span>
           </div>
-          <p className="text-sm text-brand-muted">Better with people</p>
+          <p className="mt-2 text-sm text-brand-muted">
+            Don&apos;t do your hobbies alone.
+          </p>
         </div>
 
         <button
           onClick={handleGoogleSignIn}
-          className="cursor-pointer w-full flex items-center justify-center gap-3 rounded-xl bg-brand-teal px-5 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-teal-hover active:bg-brand-teal-active transition-colors duration-200"
+          className="mt-8 cursor-pointer w-full flex items-center justify-center gap-3 rounded-xl bg-brand-teal px-5 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-teal-hover active:bg-brand-teal-active transition-colors duration-200"
         >
           <GoogleIcon />
           Continue with Google
         </button>
 
-        <p className="-mt-7 text-xs text-brand-muted text-center">
+        <p className="mt-3 text-xs text-brand-muted text-center">
           By continuing, you agree to the{" "}
           <Link href="/terms" className="underline underline-offset-2 hover:text-brand-text transition-colors duration-200">
             Terms
