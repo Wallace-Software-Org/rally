@@ -33,6 +33,7 @@ function makeProfile(over: Partial<ProfilePage> = {}): ProfilePage {
     username: "wallace",
     full_name: "Wallace Palmer",
     avatar_url: null,
+    city: "Scottsdale",
     bio: "Runner",
     instagram_handle: "wallaceig",
     sports: ["running"],
@@ -104,13 +105,121 @@ describe("ProfileView header action row", () => {
   });
 });
 
+// Both layout trees mount at once, so the city line appears twice when it
+// appears at all. These count matches rather than asserting on a single node.
+describe("ProfileView identity header", () => {
+  const stats = () => screen.queryAllByText("0 attended · 0 hosted");
+  const cityLine = () => screen.queryAllByText("Scottsdale")[0].closest("p");
+  const nameLine = () =>
+    screen.queryAllByText("Wallace Palmer")[0].closest("p");
+
+  it("renders the city under the name when one is set", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    expect(screen.queryAllByText("Scottsdale").length).toBeGreaterThan(0);
+  });
+
+  it("renders nothing for city when it is null", () => {
+    render(
+      <ProfileView profile={makeProfile({ city: null })} currentUserId="u1" />,
+    );
+    expect(screen.queryByText("Scottsdale")).not.toBeInTheDocument();
+    // The name and the stats line are still there, with nothing between them.
+    expect(screen.queryAllByText("Wallace Palmer").length).toBeGreaterThan(0);
+    expect(stats().length).toBeGreaterThan(0);
+  });
+
+  // One even gap down the stack, so a missing city changes the line count and
+  // nothing else. The old conditional 2.5/0.5 split is gone.
+  it("spaces every line in the stack evenly", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    expect(cityLine()).toHaveClass("mt-1");
+    expect(stats()[0]).toHaveClass("mt-1");
+    for (const el of [cityLine(), stats()[0]]) {
+      expect(el).not.toHaveClass("mt-2.5");
+      expect(el).not.toHaveClass("mt-0.5");
+    }
+  });
+
+  it("keeps the same gap above the stats line when there is no city", () => {
+    render(
+      <ProfileView profile={makeProfile({ city: null })} currentUserId="u1" />,
+    );
+    expect(stats()[0]).toHaveClass("mt-1");
+    expect(stats()[0]).not.toHaveClass("mt-2.5");
+    expect(stats()[0]).not.toHaveClass("mt-0.5");
+  });
+
+  it("is a visitor-visible line too, not owner only", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="other" />);
+    expect(screen.queryAllByText("Scottsdale").length).toBeGreaterThan(0);
+  });
+
+  it("drops the @username line for every viewer", () => {
+    for (const viewer of ["u1", "other", null]) {
+      const { unmount } = render(
+        <ProfileView profile={makeProfile()} currentUserId={viewer} />,
+      );
+      expect(screen.queryByText("@wallace")).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  // The three lines step down in size, so the hierarchy reads name, then city,
+  // then counts. City sits between the two, never at either end.
+  it("sizes the city below the name and above the stats line", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    expect(nameLine()).toHaveClass("text-lg");
+    expect(cityLine()).toHaveClass("text-[15px]");
+    expect(stats()[0]).toHaveClass("text-[13px]");
+  });
+
+  // City is the warm token, the counts stay muted, so the two lines below the
+  // name are told apart by color as well as size.
+  it("colors the city warm and leaves the stats muted", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    expect(cityLine()).toHaveClass("text-brand-warm");
+    expect(cityLine()).not.toHaveClass("text-brand-muted");
+    expect(stats()[0]).toHaveClass("text-brand-muted");
+  });
+
+  // The pin takes its color from the line, so it warms with the text instead of
+  // carrying a color of its own.
+  it("lets the pin inherit the city line's color", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    const pin = cityLine()?.querySelector("svg");
+    expect(pin).toBeTruthy();
+    expect(pin).toHaveAttribute("fill", "currentColor");
+    // className on an SVG element is an SVGAnimatedString, so read the attribute.
+    expect(pin?.getAttribute("class") ?? "").not.toContain("text-");
+  });
+
+  // At xl the name is centered on its own and the icon hangs off its right
+  // edge, out of the flow, so it cannot pull the name off center.
+  it("centers the desktop name with the copy icon outside the centering", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+
+    const row = nameLine()?.parentElement;
+    expect(row).toHaveClass("relative");
+
+    const icon = screen.queryAllByRole("button", { name: "Copy feed link" })[0];
+    expect(row).toContainElement(icon);
+    expect(icon).toHaveClass("xl:absolute", "xl:left-full", "xl:ml-1");
+    // Vertically centered against the name rather than top-aligned.
+    expect(icon).toHaveClass("xl:top-1/2", "xl:-translate-y-1/2");
+    // The centering itself is the column's, and the row is not stretched.
+    expect(row?.parentElement).toHaveClass("xl:items-center");
+  });
+});
+
 describe("ProfileView share feed", () => {
   const shareButtons = () =>
     screen.queryAllByRole("button", { name: "Copy feed link" });
 
-  it("owner sees the share icon by the username", () => {
+  it("owner sees the share icon by the display name", () => {
     render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
     expect(shareButtons().length).toBeGreaterThan(0);
+    // It sits in the same row as the name, now that @username is gone.
+    expect(shareButtons()[0].parentElement).toHaveTextContent("Wallace Palmer");
     // The old full-width labelled button is gone.
     expect(screen.queryByText("Share feed")).not.toBeInTheDocument();
   });

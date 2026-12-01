@@ -11,6 +11,7 @@ import {
   signOut,
 } from "@/lib/actions/profiles";
 import { USERNAME_RE, usernameHint } from "@/lib/utils/username";
+import { CITY_MAX } from "@/lib/utils/profile-validation";
 import { resizeImageForUpload } from "@/lib/utils/image-resize";
 import { SPORTS_LIST, getSportLabel } from "@/lib/utils/sport-config";
 import ActivityPill from "@/components/ui/activity-pill";
@@ -24,6 +25,7 @@ type ProfileData = {
   username: string | null;
   full_name: string | null;
   avatar_url: string | null;
+  city: string | null;
   bio: string | null;
   instagram_handle: string | null;
   sports: string[] | null;
@@ -43,7 +45,17 @@ function initials(name: string | null): string {
 const inputCls =
   "field-base px-4 py-3 text-base xl:text-sm text-brand-text";
 
-export default function EditProfileForm({ profile }: { profile: ProfileData }) {
+export default function EditProfileForm({
+  profile,
+  profileUrlPrefix,
+}: {
+  profile: ProfileData;
+  // Resolved on the server with getSiteUrl() and passed down, so the prefix is
+  // identical in the server render and the client one. Calling getSiteUrl()
+  // here instead would read VERCEL_URL on the server and
+  // window.location.origin in the browser, which disagree on preview deploys.
+  profileUrlPrefix: string;
+}) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -51,6 +63,7 @@ export default function EditProfileForm({ profile }: { profile: ProfileData }) {
 
   const [fullName, setFullName] = useState(profile.full_name ?? "");
   const [username, setUsername] = useState(initialUsername);
+  const [city, setCity] = useState(profile.city ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
   const [instagramHandle, setInstagramHandle] = useState(
     (profile.instagram_handle ?? "").replace(/^@/, ""),
@@ -119,7 +132,18 @@ export default function EditProfileForm({ profile }: { profile: ProfileData }) {
     };
   }, [username, initialUsername]);
 
-  const usernameInputHint = usernameHint(usernameStatus, username);
+  // The field now carries a permanent helper line, so suppress "Available." for
+  // the username they already have: it is theirs, there is nothing to report,
+  // and the check icon still says so. An edit to a free name still reports.
+  const usernameInputHint =
+    username === initialUsername ? null : usernameHint(usernameStatus, username);
+
+  const usernameShellCls =
+    usernameStatus === "taken" || usernameStatus === "error"
+      ? "border-brand-danger focus-within:ring-brand-danger/30"
+      : usernameStatus === "available"
+        ? "border-brand-teal focus-within:ring-brand-teal/40"
+        : "focus-within:ring-brand-teal";
 
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -178,6 +202,7 @@ export default function EditProfileForm({ profile }: { profile: ProfileData }) {
     const { error } = await updateProfile({
       full_name: fullName,
       username,
+      city,
       bio,
       instagram_handle: instagramHandle,
       sports,
@@ -266,27 +291,52 @@ export default function EditProfileForm({ profile }: { profile: ProfileData }) {
             />
           </div>
 
-          {/* Username */}
+          {/* City */}
           <div className="flex flex-col gap-1.5">
-            <label className="field-label">
-              Username
+            <label className="field-label" htmlFor="city">
+              City{" "}
+              <span className="font-normal text-brand-muted">(optional)</span>
+            </label>
+            <input
+              id="city"
+              type="text"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="Where you're based"
+              autoComplete="address-level2"
+              maxLength={CITY_MAX}
+              className={inputCls}
+            />
+            <p className="text-xs text-brand-muted">Shown on your profile</p>
+          </div>
+
+          {/* Profile link */}
+          <div className="flex flex-col gap-1.5">
+            <label className="field-label" htmlFor="username">
+              Profile link
             </label>
             <div className="relative">
-              <input
-                type="text"
-                value={username}
-                onChange={(e) =>
-                  setUsername(e.target.value.replace(/\s/g, "").toLowerCase())
-                }
-                placeholder="username"
-                className={`${inputCls} pr-8 ${
-                  usernameStatus === "taken" || usernameStatus === "error"
-                    ? "border-brand-danger focus:ring-brand-danger/30"
-                    : usernameStatus === "available"
-                      ? "border-brand-teal focus:ring-brand-teal/40"
-                      : ""
-                }`}
-              />
+              {/* The field shell moves to this wrapper so the host prefix can
+                  sit inside it with the input. That also means the focus ring
+                  has to key off focus-within: field-base styles :focus on
+                  itself, and a div never takes focus. */}
+              <div
+                className={`field-base flex items-center px-4 py-3 pr-8 focus-within:ring-[1.5px] ${usernameShellCls}`}
+              >
+                <span className="flex-none text-sm text-brand-muted select-none">
+                  {profileUrlPrefix}
+                </span>
+                <input
+                  id="username"
+                  type="text"
+                  value={username}
+                  onChange={(e) =>
+                    setUsername(e.target.value.replace(/\s/g, "").toLowerCase())
+                  }
+                  placeholder="username"
+                  className="min-w-0 flex-1 bg-transparent text-base xl:text-sm text-brand-text placeholder:text-brand-muted outline-none"
+                />
+              </div>
               <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
                 {usernameStatus === "checking" && (
                   <svg
@@ -344,6 +394,9 @@ export default function EditProfileForm({ profile }: { profile: ProfileData }) {
                 )}
               </div>
             </div>
+            <p className="text-xs text-brand-muted">
+              Your shareable profile address
+            </p>
             {usernameInputHint && (
               <p className={`text-xs ${usernameInputHint.color}`}>
                 {usernameInputHint.text}

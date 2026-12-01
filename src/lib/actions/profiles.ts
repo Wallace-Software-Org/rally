@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { USERNAME_RE } from "@/lib/utils/username";
 import { isValidSport } from "@/lib/utils/activity-validation";
+import { isValidCity, normalizeCity } from "@/lib/utils/profile-validation";
 import { requireUser } from "@/lib/actions/require-user";
 
 const ALLOWED_AVATAR_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -67,6 +68,7 @@ export async function uploadAvatar(
 export async function updateProfile(data: {
   full_name: string;
   username: string;
+  city: string;
   bio: string;
   instagram_handle: string;
   sports: string[];
@@ -93,6 +95,12 @@ export async function updateProfile(data: {
   if (data.full_name.trim().length > FULL_NAME_MAX) {
     return { error: "Name is too long" };
   }
+  // City is optional and user-entered. It is never derived from the stored
+  // coordinates, which are a separate, owner-only concern.
+  const city = normalizeCity(data.city);
+  if (!isValidCity(city)) {
+    return { error: "City is too long" };
+  }
   if (data.bio.trim().length > BIO_MAX) {
     return { error: "Bio is too long" };
   }
@@ -111,6 +119,7 @@ export async function updateProfile(data: {
     .update({
       full_name: data.full_name.trim() || null,
       username,
+      city,
       bio: data.bio.trim() || null,
       instagram_handle: data.instagram_handle.replace(/^@/, "").trim() || null,
       sports: data.sports,

@@ -137,6 +137,8 @@ export type ProfilePage = {
   username: string;
   full_name: string | null;
   avatar_url: string | null;
+  // User-entered, optional, and never derived from coordinates.
+  city: string | null;
   bio: string | null;
   instagram_handle: string | null;
   sports: string[];

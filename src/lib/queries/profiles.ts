@@ -52,7 +52,7 @@ export async function getProfileById(userId: string) {
   const { data } = await supabase
     .from("profiles")
     .select(
-      "id, username, full_name, avatar_url, bio, instagram_handle, sports, notification_emails",
+      "id, username, full_name, avatar_url, city, bio, instagram_handle, sports, notification_emails",
     )
     .eq("id", userId)
     .single();
@@ -85,7 +85,9 @@ export async function getProfileByUsername(
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, username, full_name, avatar_url, bio, instagram_handle, sports")
+    .select(
+      "id, username, full_name, avatar_url, city, bio, instagram_handle, sports",
+    )
     .eq("username", username)
     .single();
 

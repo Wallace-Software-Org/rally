@@ -51,11 +51,28 @@ describe("updateProfile validation", () => {
   const base = {
     full_name: "Wallace",
     username: "wallace",
+    city: "",
     bio: "",
     instagram_handle: "",
     sports: ["running", "tennis"],
     notification_emails: true,
   };
+
+  // Returns the array the stub records written rows into, so a test can assert
+  // on the row itself and on whether anything was written at all.
+  function stubWrite() {
+    const rows: Record<string, unknown>[] = [];
+    mockFrom.mockReturnValue({
+      select: () => ({
+        eq: () => ({ single: () => Promise.resolve({ data: null }) }),
+      }),
+      update: (row: Record<string, unknown>) => {
+        rows.push(row);
+        return { eq: () => Promise.resolve({ error: null }) };
+      },
+    });
+    return rows;
+  }
 
   it("rejects sports not in the list without writing", async () => {
     const update = vi.fn();
@@ -75,6 +92,53 @@ describe("updateProfile validation", () => {
     });
     const res = await updateProfile({ ...base, bio: "x".repeat(301) });
     expect(res.error).toBe("Bio is too long");
+  });
+
+  // City is optional and user-entered. The form's maxLength is a convenience,
+  // so the action is the enforcement point, and these read the written row.
+  it("stores the trimmed city", async () => {
+    const rows = stubWrite();
+    const res = await updateProfile({ ...base, city: "  Scottsdale  " });
+    expect(res.error).toBeNull();
+    expect(rows[0]).toMatchObject({ city: "Scottsdale" });
+  });
+
+  it("stores null for an empty or blank city, never an empty string", async () => {
+    const rows = stubWrite();
+    await updateProfile({ ...base, city: "" });
+    await updateProfile({ ...base, city: "   " });
+    expect(rows[0]).toMatchObject({ city: null });
+    expect(rows[1]).toMatchObject({ city: null });
+  });
+
+  it("accepts a city exactly at the 40 character cap", async () => {
+    const rows = stubWrite();
+    const city = "a".repeat(40);
+    const res = await updateProfile({ ...base, city });
+    expect(res.error).toBeNull();
+    expect(rows[0]).toMatchObject({ city });
+  });
+
+  it("rejects a city over the cap without writing, rather than truncating", async () => {
+    const rows = stubWrite();
+    const res = await updateProfile({ ...base, city: "a".repeat(41) });
+    expect(res.error).toBe("City is too long");
+    expect(rows).toHaveLength(0);
+  });
+
+  it("measures the cap after trimming, so padding does not cost characters", async () => {
+    const rows = stubWrite();
+    const res = await updateProfile({ ...base, city: `  ${"a".repeat(40)}  ` });
+    expect(res.error).toBeNull();
+    expect(rows[0]).toMatchObject({ city: "a".repeat(40) });
+  });
+
+  it("blocks unauthenticated callers before any city write", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null } });
+    const rows = stubWrite();
+    const res = await updateProfile({ ...base, city: "Scottsdale" });
+    expect(res.error).toBe("Not authenticated");
+    expect(rows).toHaveLength(0);
   });
 });
 

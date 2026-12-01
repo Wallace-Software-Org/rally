@@ -10,6 +10,7 @@ import {
   EditIcon,
   LinkIcon,
   CheckIcon,
+  MapPinIcon,
 } from "@/components/ui/icons";
 import { getSiteUrl } from "@/lib/utils/site-url";
 import { COPY_FEEDBACK_MS } from "@/lib/brand";
@@ -65,8 +66,8 @@ function ActionRow({
   );
 }
 
-// Copies rallytime.xyz/feed/[username], so it sits with the username rather than
-// in the action row. Shown to visitors too: sharing someone's feed is fair game,
+// Copies rallytime.xyz/feed/[username], so it sits with the name rather than in
+// the action row. Shown to visitors too: sharing someone's feed is fair game,
 // and it drops an owner-versus-visitor branch. Same copy-feedback pattern as
 // everywhere else, on the shared COPY_FEEDBACK_MS timing.
 function ShareFeedButton({ username }: { username: string }) {
@@ -85,7 +86,10 @@ function ShareFeedButton({ username }: { username: string }) {
       type="button"
       onClick={handleCopy}
       aria-label={copied ? "Feed link copied" : "Copy feed link"}
-      className={`flex-none flex items-center justify-center w-6 h-6 rounded-full transition-colors duration-200 ${
+      // At xl the name is centered in the card, so the icon lifts out of the
+      // flow and hangs off the name's right edge. In flow it would count
+      // toward the row's width and pull the name off center.
+      className={`flex-none flex items-center justify-center w-6 h-6 rounded-full transition-colors duration-200 xl:absolute xl:left-full xl:top-1/2 xl:ml-1 xl:-translate-y-1/2 ${
         copied ? "text-brand-teal" : "text-brand-muted hover:text-brand-text"
       }`}
     >
@@ -119,20 +123,29 @@ function IdentityCard({
           className="w-15 h-15 xl:w-22.5 xl:h-22.5 border-3 border-brand-border flex-none"
           initialsClassName="text-lg xl:text-2xl"
         />
-        <div className="min-w-0 flex-1 flex flex-col gap-0.5 xl:flex-none xl:items-center xl:text-center">
-          <p className="text-lg font-bold text-brand-text leading-tight">
-            {profile.full_name}
-          </p>
-          <div className="flex items-center gap-1">
-            <p className="text-sm font-medium text-brand-muted truncate">
-              @{profile.username}
+        {/* The stack steps down line by line: name, then city at 15px, then
+            the counts at 13px, so the hierarchy carries the reading order
+            without any of the three competing. One even gap between them, so a
+            missing city changes nothing but the line count. */}
+        <div className="min-w-0 flex-1 flex flex-col xl:flex-none xl:items-center xl:text-center">
+          {/* relative anchors the copy icon at xl, where it leaves the flow so
+              the name alone is what gets centered. */}
+          <div className="relative flex items-center gap-1 min-w-0">
+            <p className="text-lg font-bold text-brand-text leading-tight truncate">
+              {profile.full_name}
             </p>
             <ShareFeedButton username={profile.username} />
           </div>
+          {profile.city && (
+            <p className="mt-1 flex items-center gap-1 text-[15px] text-brand-warm min-w-0">
+              <MapPinIcon size={11} />
+              <span className="truncate">{profile.city}</span>
+            </p>
+          )}
           {/* Two beige tiles inside a beige card never read as separate
               surfaces, so mobile states the counts in a line. xl keeps the
               stats card in the sidebar below. */}
-          <p className="xl:hidden text-sm text-brand-muted">
+          <p className="xl:hidden mt-1 text-[13px] text-brand-muted">
             {profile.attended_count} attended · {profile.hosted_count} hosted
           </p>
         </div>
