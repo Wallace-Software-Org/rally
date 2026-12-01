@@ -283,3 +283,10 @@ describe("ProfileView tabs", () => {
     expect(screen.queryAllByText("hosting-list").length).toBeGreaterThan(0);
   });
 });
+
+describe("ProfileView legal footer", () => {
+  it("renders no site footer (feed, waiver, and legal pages only)", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+  });
+});

@@ -62,6 +62,16 @@ describe("proxy auth gate", () => {
     expect(response.headers.get("location")).toBeNull();
   });
 
+  it.each(["/privacy", "/terms"])(
+    "lets an anonymous request reach %s (public legal page)",
+    async (path) => {
+      getUser.mockResolvedValue({ data: { user: null } });
+      const response = await run(path);
+      expect(response.status).not.toBe(307);
+      expect(response.headers.get("location")).toBeNull();
+    },
+  );
+
   it("still redirects a signed-out visitor away from a non-public route", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     const response = await run("/profile/someone-else");

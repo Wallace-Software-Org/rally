@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import SiteFooter from "@/components/nav/site-footer";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ActivityWithParticipants, JoinResult } from "@/types";
 import { joinActivity, leaveActivity } from "@/lib/actions/activities";
@@ -462,49 +463,58 @@ export default function ActivityFeed({
           </div>
         ) : (
           <div className="xl:hidden flex-1 overflow-y-auto">
-            <div className="max-w-5xl mx-auto px-4">
-              {locationBar && <div className="pt-4">{locationBar}</div>}
+            {/* min-h-full column: a short list pushes the footer to the
+                bottom of the scroll area, a long one leaves it after the
+                last card. The Post bar is a flex sibling below this scroll
+                area, so it never covers the footer; py-6 is the gap above it. */}
+            <div className="min-h-full flex flex-col">
+              <div className="w-full max-w-5xl mx-auto px-4">
+                {locationBar && <div className="pt-4">{locationBar}</div>}
 
-              {!userId && !feedEmptyState && (
-                <div className="mt-3 mb-1 rounded-xl bg-brand-teal-muted px-4 py-2.5 text-xs text-brand-teal-text font-medium">
-                  Join to see who&apos;s going and save your spot
-                </div>
-              )}
+                {!userId && !feedEmptyState && (
+                  <div className="mt-3 mb-1 rounded-xl bg-brand-teal-muted px-4 py-2.5 text-xs text-brand-teal-text font-medium">
+                    Join to see who&apos;s going and save your spot
+                  </div>
+                )}
 
-              {feedEmptyState ? (
-                <EmptyState
-                  heading={feedEmptyState.heading}
-                  body={feedEmptyState.body}
-                  action={feedEmptyState.action}
-                />
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 py-4">
-                  {listActivities.map((a) => (
-                    <div
-                      key={a.id}
-                      className="h-full"
-                      ref={(el) => {
-                        if (el) cardRefs.current.set(a.id, el);
-                        else cardRefs.current.delete(a.id);
-                      }}
-                    >
-                      <ActivityCardDesktop
-                        activity={a}
-                        userId={userId}
-                        isActive={selectedId === a.id}
-                        showDetails={false}
-                        isJoined={joined.has(a.id)}
-                        isJoining={joining.has(a.id)}
-                        onSelect={() =>
-                          setSelectedId((prev) => (prev === a.id ? null : a.id))
-                        }
-                        onJoin={() => handleJoin(a.id)}
-                        participantWaiverAccepted={participantWaiverAccepted}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
+                {feedEmptyState ? (
+                  <EmptyState
+                    heading={feedEmptyState.heading}
+                    body={feedEmptyState.body}
+                    action={feedEmptyState.action}
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 py-4">
+                    {listActivities.map((a) => (
+                      <div
+                        key={a.id}
+                        className="h-full"
+                        ref={(el) => {
+                          if (el) cardRefs.current.set(a.id, el);
+                          else cardRefs.current.delete(a.id);
+                        }}
+                      >
+                        <ActivityCardDesktop
+                          activity={a}
+                          userId={userId}
+                          isActive={selectedId === a.id}
+                          showDetails={false}
+                          isJoined={joined.has(a.id)}
+                          isJoining={joining.has(a.id)}
+                          onSelect={() =>
+                            setSelectedId((prev) =>
+                              prev === a.id ? null : a.id,
+                            )
+                          }
+                          onJoin={() => handleJoin(a.id)}
+                          participantWaiverAccepted={participantWaiverAccepted}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <SiteFooter className="mt-auto" />
             </div>
           </div>
         )}
@@ -526,43 +536,48 @@ export default function ActivityFeed({
 
                 {/* Scrollable card area */}
                 <div className="flex-1 overflow-y-auto">
-                  <div className="px-6 py-4">
-                    {locationBar && <div className="mb-3">{locationBar}</div>}
+                  <div className="min-h-full flex flex-col">
+                    <div className="px-6 py-4">
+                      {locationBar && <div className="mb-3">{locationBar}</div>}
 
-                    {!userId && !feedEmptyState && (
-                      <div className="mb-3 rounded-xl bg-brand-teal-muted px-4 py-2.5 text-xs text-brand-teal-text font-medium">
-                        Join to see who&apos;s going and save your spot
-                      </div>
-                    )}
+                      {!userId && !feedEmptyState && (
+                        <div className="mb-3 rounded-xl bg-brand-teal-muted px-4 py-2.5 text-xs text-brand-teal-text font-medium">
+                          Join to see who&apos;s going and save your spot
+                        </div>
+                      )}
 
-                    {feedEmptyState ? (
-                      <EmptyState
-                        heading={feedEmptyState.heading}
-                        body={feedEmptyState.body}
-                        action={feedEmptyState.action}
-                      />
-                    ) : (
-                      <div className="grid grid-cols-2 gap-3">
-                        {listActivities.map((a) => (
-                          <ActivityCardDesktop
-                            key={a.id}
-                            activity={a}
-                            userId={userId}
-                            isActive={selectedId === a.id}
-                            showDetails={true}
-                            isJoined={joined.has(a.id)}
-                            isJoining={joining.has(a.id)}
-                            onSelect={() =>
-                              setSelectedId((prev) =>
-                                prev === a.id ? null : a.id,
-                              )
-                            }
-                            onJoin={() => handleJoin(a.id)}
-                            participantWaiverAccepted={participantWaiverAccepted}
-                          />
-                        ))}
-                      </div>
-                    )}
+                      {feedEmptyState ? (
+                        <EmptyState
+                          heading={feedEmptyState.heading}
+                          body={feedEmptyState.body}
+                          action={feedEmptyState.action}
+                        />
+                      ) : (
+                        <div className="grid grid-cols-2 gap-3">
+                          {listActivities.map((a) => (
+                            <ActivityCardDesktop
+                              key={a.id}
+                              activity={a}
+                              userId={userId}
+                              isActive={selectedId === a.id}
+                              showDetails={true}
+                              isJoined={joined.has(a.id)}
+                              isJoining={joining.has(a.id)}
+                              onSelect={() =>
+                                setSelectedId((prev) =>
+                                  prev === a.id ? null : a.id,
+                                )
+                              }
+                              onJoin={() => handleJoin(a.id)}
+                              participantWaiverAccepted={
+                                participantWaiverAccepted
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <SiteFooter className="mt-auto" />
                   </div>
                 </div>
               </div>

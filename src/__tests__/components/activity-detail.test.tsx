@@ -993,3 +993,10 @@ describe("ActivityDetailView — group chat", () => {
     });
   });
 });
+
+describe("ActivityDetailView legal footer", () => {
+  it("renders no site footer (feed, waiver, and legal pages only)", () => {
+    renderAsViewer();
+    expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+  });
+});

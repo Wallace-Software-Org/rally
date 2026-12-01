@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import BackButton from "@/components/ui/back-button";
 import WaiverText from "@/components/activities/waiver-text";
+import SiteFooter from "@/components/nav/site-footer";
 import { WAIVER_TYPES, WAIVERS } from "@/lib/waivers";
 
 export const metadata: Metadata = {
@@ -46,6 +47,7 @@ export default function WaiverPage() {
             );
           })}
         </div>
+        <SiteFooter />
       </div>
     </>
   );

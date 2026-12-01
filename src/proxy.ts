@@ -17,6 +17,8 @@ const PUBLIC_PATHS = [
   '/',
   '/activity',
   '/waiver',
+  '/privacy',
+  '/terms',
   '/feed',
   '/opengraph-image',
   '/manifest.webmanifest',

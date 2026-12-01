@@ -2,6 +2,7 @@
 
 // 'use client' is required here: we use window.location and a click handler
 import { createClient } from "@/lib/supabase/client";
+import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 
 export default function LoginPage() {
@@ -42,6 +43,17 @@ export default function LoginPage() {
           <GoogleIcon />
           Continue with Google
         </button>
+
+        <p className="-mt-7 text-xs text-brand-muted text-center">
+          By continuing, you agree to the{" "}
+          <Link href="/terms" className="underline underline-offset-2 hover:text-brand-text transition-colors duration-200">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-brand-text transition-colors duration-200">
+            Privacy policy
+          </Link>
+        </p>
       </div>
     </main>
   );
