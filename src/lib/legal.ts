@@ -6,7 +6,7 @@ import path from "path";
 // The markdown carries {{CONTACT_EMAIL}}, {{EFFECTIVE_DATE}}, and
 // {{RETENTION_PERIOD}} placeholders, so the documents themselves never change
 // when these do.
-export const LEGAL_CONTACT_EMAIL = "TBD@rallytime.xyz";
+export const LEGAL_CONTACT_EMAIL = "hello@rallytime.xyz";
 export const LEGAL_EFFECTIVE_DATE = "TBD";
 export const WAIVER_RETENTION_PERIOD = "TBD";
 

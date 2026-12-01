@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import SiteFooter from "@/components/nav/site-footer";
+import SignedOutIntro from "@/components/activities/signed-out-intro";
 import { toKnownSport } from "@/lib/utils/sport-config";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ActivityWithParticipants, JoinResult } from "@/types";
@@ -444,6 +445,14 @@ export default function ActivityFeed({
         </div>
       )}
 
+      {/* ── Signed-out intro — mobile: under the map strip, above the pills ── */}
+      {!userId && (
+        <SignedOutIntro
+          variant="mobile"
+          className="xl:hidden flex-none px-4 pt-4 pb-1"
+        />
+      )}
+
       {/* ── Filter bar — mobile + md (< xl): one row of pills + view toggle,
           horizontal scroll (hidden scrollbar) if they overflow, never wraps ── */}
       <div className="xl:hidden flex-none relative z-10 border-b border-brand-border">
@@ -474,12 +483,6 @@ export default function ActivityFeed({
             <div className="min-h-full flex flex-col">
               <div className="w-full max-w-5xl mx-auto px-4">
                 {locationBar && <div className="pt-4">{locationBar}</div>}
-
-                {!userId && !feedEmptyState && (
-                  <div className="mt-3 mb-1 rounded-xl bg-brand-teal-muted px-4 py-2.5 text-xs text-brand-teal-text font-medium">
-                    Join to see who&apos;s going and save your spot
-                  </div>
-                )}
 
                 {feedEmptyState ? (
                   <EmptyState
@@ -530,6 +533,12 @@ export default function ActivityFeed({
             <>
               {/* Left panel — 720px fixed, scrolls independently */}
               <div className="w-180 flex-none flex flex-col border-r border-brand-border">
+                {!userId && (
+                  <SignedOutIntro
+                    variant="desktop"
+                    className="flex-none px-6 pt-6 pb-1"
+                  />
+                )}
                 {/* Filter bar — full width of left panel */}
                 <div className="flex-none relative z-10 border-b border-brand-border px-6 flex flex-wrap items-center gap-2 py-3">
                   {filterPills}
@@ -543,12 +552,6 @@ export default function ActivityFeed({
                   <div className="min-h-full flex flex-col">
                     <div className="px-6 pt-4">
                       {locationBar && <div className="mb-3">{locationBar}</div>}
-
-                      {!userId && !feedEmptyState && (
-                        <div className="mb-3 rounded-xl bg-brand-teal-muted px-4 py-2.5 text-xs text-brand-teal-text font-medium">
-                          Join to see who&apos;s going and save your spot
-                        </div>
-                      )}
 
                       {feedEmptyState ? (
                         <EmptyState
@@ -618,6 +621,12 @@ export default function ActivityFeed({
               {/* Left panel — same 720px width as list view: filter bar, then
                   the month grid pinned over the selected day's activities */}
               <div className="w-180 flex-none flex flex-col border-r border-brand-border">
+                {!userId && (
+                  <SignedOutIntro
+                    variant="desktop"
+                    className="flex-none px-6 pt-6 pb-1"
+                  />
+                )}
                 <div className="flex-none relative z-10 border-b border-brand-border px-6 flex flex-wrap items-center gap-2 py-3">
                   {filterPills}
                   <div className="ml-auto">
