@@ -466,7 +466,7 @@ export default function ActivityFeed({
             {/* min-h-full column: a short list pushes the footer to the
                 bottom of the scroll area, a long one leaves it after the
                 last card. The Post bar is a flex sibling below this scroll
-                area, so it never covers the footer; py-6 is the gap above it. */}
+                area, so it never covers the footer; py-3 is the gap above it. */}
             <div className="min-h-full flex flex-col">
               <div className="w-full max-w-5xl mx-auto px-4">
                 {locationBar && <div className="pt-4">{locationBar}</div>}

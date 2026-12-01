@@ -139,13 +139,13 @@ describe("feed footer", () => {
     }
   });
 
-  it("centers at every breakpoint, tighter vertical padding at xl", () => {
+  it("centers at every breakpoint", () => {
     renderFeed();
     const [mobile, desktop] = screen.getAllByRole("contentinfo");
     expect(mobile.closest(".xl\\:hidden")).not.toBeNull();
     expect(desktop.closest(".xl\\:flex")).not.toBeNull();
     for (const footer of [mobile, desktop]) {
-      expect(footer).toHaveClass("justify-center", "text-xs", "py-6", "xl:py-3");
+      expect(footer).toHaveClass("justify-center", "text-xs", "py-3");
       expect(footer).not.toHaveClass("justify-start");
     }
   });
