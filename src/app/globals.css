@@ -82,6 +82,33 @@ body {
   }
 }
 
+/* Browser autofill paints its own fill and text color. An inset shadow covers
+   the fill with the input color, and text-fill-color restores brand text; the
+   long transition stops the autofill background from flashing in.
+   Applies to every field-base input, plus autofill-brand for inputs styled
+   outside field-base (the Instagram input, the Profile link inner input).
+   autofill-ring keeps the 1.5px teal focus ring for inputs that draw their own
+   ring; leave it off where a wrapper draws the ring (Profile link).
+   Unlayered on purpose: unlayered rules beat Tailwind's utilities layer, so
+   field-base's :focus shadow and ring utilities cannot repaint the fill. */
+.field-base:-webkit-autofill,
+.field-base:-webkit-autofill:hover,
+.field-base:-webkit-autofill:focus,
+.autofill-brand:-webkit-autofill,
+.autofill-brand:-webkit-autofill:hover,
+.autofill-brand:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-brand-text);
+  caret-color: var(--color-brand-text);
+  box-shadow: inset 0 0 0 1000px var(--color-brand-input);
+  transition: background-color 9999s ease-out 0s;
+}
+.field-base:-webkit-autofill:focus,
+.autofill-ring:-webkit-autofill:focus {
+  box-shadow:
+    inset 0 0 0 1000px var(--color-brand-input),
+    0 0 0 1.5px var(--color-brand-teal);
+}
+
 @utility tag-teal {
   background-color: color-mix(in srgb, var(--color-brand-teal) 8%, transparent);
   color: var(--color-brand-teal);

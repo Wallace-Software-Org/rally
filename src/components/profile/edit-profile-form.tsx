@@ -14,7 +14,7 @@ import { USERNAME_RE, usernameHint } from "@/lib/utils/username";
 import { CITY_MAX } from "@/lib/utils/profile-validation";
 import { resizeImageForUpload } from "@/lib/utils/image-resize";
 import { SPORTS_LIST, getSportLabel } from "@/lib/utils/sport-config";
-import ActivityPill from "@/components/ui/activity-pill";
+import ProfileLinkField from "@/components/profile/profile-link-field";
 import Toggle from "@/components/ui/toggle";
 import { CameraIcon, InstagramIcon } from "@/components/ui/icons";
 import type { UsernameStatus } from "@/types";
@@ -68,8 +68,9 @@ export default function EditProfileForm({
   const [instagramHandle, setInstagramHandle] = useState(
     (profile.instagram_handle ?? "").replace(/^@/, ""),
   );
+  // Already canonical lowercase keys: getProfileById reads them through
+  // profileSportKeys, matching this grid and toggleSport.
   const [sports, setSports] = useState<string[]>(profile.sports ?? []);
-  const [tagsOpen, setTagsOpen] = useState(false);
   const [notificationEmails, setNotificationEmails] = useState(
     profile.notification_emails,
   );
@@ -137,13 +138,6 @@ export default function EditProfileForm({
   // and the check icon still says so. An edit to a free name still reports.
   const usernameInputHint =
     username === initialUsername ? null : usernameHint(usernameStatus, username);
-
-  const usernameShellCls =
-    usernameStatus === "taken" || usernameStatus === "error"
-      ? "border-brand-danger focus-within:ring-brand-danger/30"
-      : usernameStatus === "available"
-        ? "border-brand-teal focus-within:ring-brand-teal/40"
-        : "focus-within:ring-brand-teal";
 
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -310,99 +304,51 @@ export default function EditProfileForm({
             <p className="text-xs text-brand-muted">Shown on your profile</p>
           </div>
 
-          {/* Profile link */}
-          <div className="flex flex-col gap-1.5">
-            <label className="field-label" htmlFor="username">
-              Profile link
-            </label>
-            <div className="relative">
-              {/* The field shell moves to this wrapper so the host prefix can
-                  sit inside it with the input. That also means the focus ring
-                  has to key off focus-within: field-base styles :focus on
-                  itself, and a div never takes focus. */}
-              <div
-                className={`field-base flex items-center px-4 py-3 pr-8 focus-within:ring-[1.5px] ${usernameShellCls}`}
-              >
-                <span className="flex-none text-sm text-brand-muted select-none">
-                  {profileUrlPrefix}
-                </span>
-                <input
-                  id="username"
-                  type="text"
-                  value={username}
-                  onChange={(e) =>
-                    setUsername(e.target.value.replace(/\s/g, "").toLowerCase())
-                  }
-                  placeholder="username"
-                  className="min-w-0 flex-1 bg-transparent text-base xl:text-sm text-brand-text placeholder:text-brand-muted outline-none"
-                />
-              </div>
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                {usernameStatus === "checking" && (
-                  <svg
-                    className="animate-spin w-4 h-4 text-brand-muted"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="3"
-                    />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8v8H4z"
-                    />
-                  </svg>
-                )}
-                {usernameStatus === "available" && (
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M3 8.5L6.5 12L13 5"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                )}
-                {(usernameStatus === "taken" || usernameStatus === "error") && (
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M4 4L12 12M12 4L4 12"
-                      stroke="#CC3333"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                )}
-              </div>
-            </div>
+          {/* Your activities: always open; the grid's selected state is the
+              only indicator. */}
+          <div
+            role="group"
+            aria-labelledby="your-activities-heading"
+            className="flex flex-col gap-1.5"
+          >
+            <h2
+              id="your-activities-heading"
+              className="text-base font-medium text-brand-text"
+            >
+              Your activities
+            </h2>
             <p className="text-xs text-brand-muted">
-              Your shareable profile address
+              Pick what you&apos;re up for. These show first in your feed.
             </p>
-            {usernameInputHint && (
-              <p className={`text-xs ${usernameInputHint.color}`}>
-                {usernameInputHint.text}
-              </p>
-            )}
+            <div className="grid grid-cols-3 gap-2 pt-1.5">
+              {ACTIVITY_ITEMS.map((a) => {
+                const active = sports.includes(a.toLowerCase());
+                return (
+                  <button
+                    key={a}
+                    type="button"
+                    onClick={() => toggleSport(a)}
+                    aria-pressed={active}
+                    className={`rounded-xl py-3 px-2 text-sm font-medium border transition-colors duration-200 text-center ${
+                      active
+                        ? "bg-brand-teal border-brand-teal text-white"
+                        : "border-brand-border text-brand-muted hover:border-brand-teal hover:text-brand-teal bg-brand-bg"
+                    }`}
+                  >
+                    {getSportLabel(a)}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          <ProfileLinkField
+            value={username}
+            onChange={setUsername}
+            status={usernameStatus}
+            hint={usernameInputHint}
+            prefix={profileUrlPrefix}
+          />
 
           {/* Bio */}
           <div className="flex flex-col gap-1.5">
@@ -423,7 +369,8 @@ export default function EditProfileForm({
               style={{ color: "var(--color-brand-teal)" }}
             >
               <InstagramIcon size={15} />
-              Instagram handle
+              Instagram handle{" "}
+              <span className="text-brand-muted font-normal">(optional)</span>
             </label>
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-brand-muted select-none">
@@ -436,84 +383,12 @@ export default function EditProfileForm({
                   setInstagramHandle(e.target.value.replace(/[@\s]/g, ""))
                 }
                 placeholder="yourhandle"
-                className="w-full rounded-xl border border-brand-teal bg-brand-input pl-7 pr-4 py-3 text-base xl:text-sm text-brand-text placeholder:text-brand-muted focus:outline-none focus:ring-[1.5px] focus:ring-brand-teal"
+                className="autofill-brand autofill-ring w-full rounded-xl border border-brand-teal bg-brand-input pl-7 pr-4 py-3 text-base xl:text-sm text-brand-text placeholder:text-brand-muted focus:outline-none focus:ring-[1.5px] focus:ring-brand-teal"
               />
             </div>
             <p className="text-xs text-brand-muted">
-              Used for your profile link and share cards
+              So people can find you after activities.
             </p>
-          </div>
-
-          {/* Activities */}
-          <div className="flex flex-col my-4">
-            <button
-              type="button"
-              onClick={() => setTagsOpen((o) => !o)}
-              className="flex items-center gap-2 py-1"
-            >
-              <span className="field-label flex-none">
-                Activities
-              </span>
-              <div className="hidden xl:flex flex-1 flex-wrap gap-1.5 min-w-0 justify-start">
-                {sports.map((s) => (
-                  <ActivityPill key={s} sport={s} />
-                ))}
-              </div>
-              <motion.div
-                animate={{ rotate: tagsOpen ? 180 : 0 }}
-                transition={{ duration: 0.25 }}
-                className="flex-none text-brand-muted"
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M4 6l4 4 4-4"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </motion.div>
-            </button>
-
-            <AnimatePresence initial={false}>
-              {tagsOpen && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.25, ease: "easeInOut" }}
-                  className="overflow-hidden"
-                >
-                  <div className="grid grid-cols-3 gap-2 pt-3">
-                    {ACTIVITY_ITEMS.map((a) => {
-                      const active = sports.includes(a.toLowerCase());
-                      return (
-                        <button
-                          key={a}
-                          type="button"
-                          onClick={() => toggleSport(a)}
-                          aria-pressed={active}
-                          className={`rounded-xl py-3 px-2 text-sm font-medium border transition-colors duration-200 text-center ${
-                            active
-                              ? "bg-brand-teal border-brand-teal text-white"
-                              : "border-brand-border text-brand-muted hover:border-brand-teal hover:text-brand-teal bg-brand-bg"
-                          }`}
-                        >
-                          {getSportLabel(a)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </div>
 
           <div className="mt-2 border-t-[0.5px] border-brand-border pt-2" />

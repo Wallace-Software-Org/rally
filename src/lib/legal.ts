@@ -1,14 +1,15 @@
-import "server-only";
-import { readFile } from "fs/promises";
-import path from "path";
+// Client-safe: plain constants and a pure helper, so client components (the
+// activity form's contact line) can import the email. The server-only file
+// reader lives in src/lib/legal-content.ts.
 
 // Values filled into the draft legal text in src/content/legal at render time.
 // The markdown carries {{CONTACT_EMAIL}}, {{EFFECTIVE_DATE}}, and
 // {{RETENTION_PERIOD}} placeholders, so the documents themselves never change
 // when these do.
 export const LEGAL_CONTACT_EMAIL = "hello@rallytime.xyz";
-export const LEGAL_EFFECTIVE_DATE = "TBD";
-export const WAIVER_RETENTION_PERIOD = "TBD";
+export const LEGAL_EFFECTIVE_DATE = "December 2, 2026";
+export const WAIVER_RETENTION_PERIOD =
+  "as long as reasonably needed to resolve potential legal claims";
 
 export const LEGAL_DOCUMENTS = ["privacy", "terms"] as const;
 export type LegalDocument = (typeof LEGAL_DOCUMENTS)[number];
@@ -22,16 +23,4 @@ export function fillLegalPlaceholders(markdown: string): string {
     )
     .replaceAll("{{EFFECTIVE_DATE}}", LEGAL_EFFECTIVE_DATE)
     .replaceAll("{{RETENTION_PERIOD}}", WAIVER_RETENTION_PERIOD);
-}
-
-// Literal paths per document so Next's file tracing bundles both files with the
-// server functions (the pages render per request, not at build).
-const LEGAL_PATHS: Record<LegalDocument, string> = {
-  privacy: path.join(process.cwd(), "src/content/legal/privacy.md"),
-  terms: path.join(process.cwd(), "src/content/legal/terms.md"),
-};
-
-export async function getLegalMarkdown(doc: LegalDocument): Promise<string> {
-  const raw = await readFile(LEGAL_PATHS[doc], "utf8");
-  return fillLegalPlaceholders(raw);
 }

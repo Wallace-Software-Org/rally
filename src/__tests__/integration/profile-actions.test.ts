@@ -54,7 +54,7 @@ describe("updateProfile validation", () => {
     city: "",
     bio: "",
     instagram_handle: "",
-    sports: ["running", "tennis"],
+    sports: ["running", "hiking"],
     notification_emails: true,
   };
 
@@ -94,6 +94,13 @@ describe("updateProfile validation", () => {
     const res = await updateProfile({ ...base, sports: ["running", "Boxing"] });
     expect(res.error).toBe("Choose activities from the list");
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it("normalizes to lowercase keys before validating and saving", async () => {
+    const rows = stubWrite();
+    const res = await updateProfile({ ...base, sports: ["Running", " HIKING ", "running"] });
+    expect(res.error).toBeNull();
+    expect(rows[0].sports).toEqual(["running", "hiking"]);
   });
 
   it("accepts Camping", async () => {

@@ -11,6 +11,7 @@ import type {
 } from "@/types";
 import { formatActivityTime } from "@/lib/utils/format-time";
 import ActivityPill from "@/components/ui/activity-pill";
+import { MapPinIcon } from "@/components/ui/icons";
 import ShareStoryModal from "@/components/ui/share-story-modal";
 import JoinConfirmModal from "@/components/activities/join-confirm-modal";
 import { isIOSDevice } from "@/lib/utils/platform";
@@ -248,16 +249,7 @@ export default function MapPreviewCard({
         {/* Location + skill + spots */}
         <div className="flex flex-col gap-1">
           <p className="text-sm xl:text-xs text-brand-muted flex items-center gap-1">
-            <svg
-              width="8"
-              height="10"
-              viewBox="0 0 8 10"
-              fill="currentColor"
-              className="flex-none"
-              aria-hidden="true"
-            >
-              <path d="M4 0C2.07 0 .5 1.57.5 3.5.5 6.125 4 10 4 10S7.5 6.125 7.5 3.5C7.5 1.57 5.93 0 4 0Zm0 4.75A1.25 1.25 0 1 1 4 2.25a1.25 1.25 0 0 1 0 2.5Z" />
-            </svg>
+            <MapPinIcon />
             <span>
               {activity.location_name}
               {activity.skill_level && ` · ${activity.skill_level}`}

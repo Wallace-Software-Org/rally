@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   SPORTS_LIST,
   SPORT_KEYS,
-  filterKnownSports,
+  normalizeSportKeys,
+  profileSportKeys,
   getSportLabel,
   isKnownSport,
   isOtherSport,
@@ -11,67 +12,112 @@ import {
 import { isValidSport } from "@/lib/utils/activity-validation";
 import { getInvitePhrase } from "@/lib/utils/invite-phrase";
 
+const ACTIVITIES = [
+  "Running",
+  "Hiking",
+  "Walking",
+  "Cycling",
+  "Pickleball",
+  "Tennis",
+  "Golf",
+  "Camping",
+  "Paddleboard",
+];
+
+const REMOVED = [
+  "boxing",
+  "gym",
+  "yoga",
+  "pilates",
+  "swimming",
+  "soccer",
+  "basketball",
+  "other",
+];
+
 describe("SPORTS_LIST", () => {
-  it("no longer lists Boxing", () => {
-    expect(SPORTS_LIST).not.toContain("Boxing");
-    expect(SPORT_KEYS.has("boxing")).toBe(false);
+  it("is All followed by the nine activities, in order", () => {
+    expect(SPORTS_LIST).toEqual(["All", ...ACTIVITIES]);
   });
 
-  it("lists Camping right after Hiking", () => {
-    const i = SPORTS_LIST.indexOf("Hiking");
-    expect(SPORTS_LIST[i + 1]).toBe("Camping");
-    expect(SPORT_KEYS.has("camping")).toBe(true);
+  it("offers no Other option", () => {
+    expect(SPORTS_LIST).not.toContain("Other");
+    expect(SPORT_KEYS.has("other")).toBe(false);
   });
 
-  it("keeps All first and Other last", () => {
-    expect(SPORTS_LIST[0]).toBe("All");
-    expect(SPORTS_LIST.at(-1)).toBe("Other");
-    expect(SPORT_KEYS.has("all")).toBe(false);
+  it.each(REMOVED)("does not list %s", (key) => {
+    expect(SPORT_KEYS.has(key)).toBe(false);
   });
 });
 
 describe("unlisted activity fallback", () => {
-  it("maps a removed activity to other, any case", () => {
-    expect(toKnownSport("boxing")).toBe("other");
+  it.each(REMOVED)("renders stored %s as the internal Other", (key) => {
+    expect(toKnownSport(key)).toBe("other");
+    expect(isOtherSport(key)).toBe(true);
+    expect(getSportLabel(key)).toBe("Other");
+  });
+
+  it("is case and whitespace insensitive", () => {
     expect(toKnownSport(" Boxing ")).toBe("other");
-    expect(isOtherSport("boxing")).toBe(true);
-    expect(getSportLabel("boxing")).toBe("Other");
+    expect(toKnownSport("Camping")).toBe("camping");
   });
 
   it("keeps listed activities as themselves", () => {
-    expect(toKnownSport("Camping")).toBe("camping");
-    expect(isOtherSport("camping")).toBe(false);
-    expect(getSportLabel("pickleball")).toBe("Pickleball");
-    expect(getSportLabel("camping")).toBe("Camping");
-  });
-
-  it("gives every listed activity a non-empty label", () => {
-    for (const key of SPORT_KEYS) {
-      expect(getSportLabel(key).toLowerCase()).toBe(key);
+    for (const label of ACTIVITIES) {
+      const key = label.toLowerCase();
+      expect(toKnownSport(key)).toBe(key);
+      expect(isOtherSport(key)).toBe(false);
+      expect(getSportLabel(key)).toBe(label);
     }
-  });
-
-  it("falls back to the Other invite phrase on the share card", () => {
-    expect(getInvitePhrase("boxing")).toBe("Let's go!");
-    expect(getInvitePhrase("camping")).toBe("Let's go camping!");
   });
 });
 
-describe("profile sports", () => {
-  it("drops unlisted entries and keeps the stored spelling of the rest", () => {
-    expect(filterKnownSports(["Running", "Boxing", "camping"])).toEqual([
-      "Running",
-      "camping",
+describe("share card invite phrases", () => {
+  it.each([
+    ["running", "Let's go running!"],
+    ["hiking", "Let's go hiking!"],
+    ["walking", "Let's go for a walk!"],
+    ["cycling", "Let's go cycling!"],
+    ["pickleball", "Let's go play pickleball!"],
+    ["tennis", "Let's go play tennis!"],
+    ["golf", "Let's go play golf!"],
+    ["camping", "Let's go camping!"],
+    ["paddleboard", "Let's go paddleboarding!"],
+  ])("%s reads %s", (key, phrase) => {
+    expect(getInvitePhrase(key)).toBe(phrase);
+  });
+
+  it.each(REMOVED)("stored %s falls back to Let's go!", (key) => {
+    expect(getInvitePhrase(key)).toBe("Let's go!");
+  });
+});
+
+describe("canonical activity keys", () => {
+  it("normalizeSportKeys lowercases, trims, and dedupes, keeping order", () => {
+    expect(normalizeSportKeys(["Running", " HIKING ", "running", "Yoga"])).toEqual([
+      "running",
+      "hiking",
+      "yoga",
     ]);
-    expect(isKnownSport("Boxing")).toBe(false);
+  });
+
+  it("profileSportKeys returns canonical keys and drops unlisted entries", () => {
+    expect(
+      profileSportKeys(["Running", "Boxing", "Yoga", "Other", "camping", "RUNNING"]),
+    ).toEqual(["running", "camping"]);
+    expect(profileSportKeys([])).toEqual([]);
+    expect(isKnownSport("Gym")).toBe(false);
   });
 });
 
 describe("validation", () => {
-  it("rejects Boxing and accepts Camping for new saves", () => {
-    expect(isValidSport("boxing")).toBe(false);
-    expect(isValidSport("Boxing")).toBe(false);
-    expect(isValidSport("camping")).toBe(true);
-    expect(isValidSport("Camping")).toBe(true);
+  it.each(REMOVED)("rejects %s for new saves", (key) => {
+    expect(isValidSport(key)).toBe(false);
+    expect(isValidSport(key.toUpperCase())).toBe(false);
+  });
+
+  it.each(ACTIVITIES)("accepts %s", (label) => {
+    expect(isValidSport(label)).toBe(true);
+    expect(isValidSport(label.toLowerCase())).toBe(true);
   });
 });

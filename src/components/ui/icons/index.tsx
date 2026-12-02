@@ -143,7 +143,13 @@ export function LinkIcon({ size = 15 }: { size?: number }) {
 // The same pin the activity cards and map popup draw inline. Its viewBox is
 // 8x10, so width tracks height at 4:5 instead of being square like the icons
 // around it, and `size` is the height.
-export function MapPinIcon({ size = 10 }: { size?: number }) {
+export function MapPinIcon({
+  size = 10,
+  className = "",
+}: {
+  size?: number;
+  className?: string;
+}) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -151,7 +157,7 @@ export function MapPinIcon({ size = 10 }: { size?: number }) {
       height={size}
       viewBox="0 0 8 10"
       fill="currentColor"
-      className="flex-none"
+      className={`flex-none ${className}`}
       aria-hidden="true"
     >
       <path d="M4 0C2.07 0 .5 1.57.5 3.5.5 6.125 4 10 4 10S7.5 6.125 7.5 3.5C7.5 1.57 5.93 0 4 0Zm0 4.75A1.25 1.25 0 1 1 4 2.25a1.25 1.25 0 0 1 0 2.5Z" />

@@ -34,8 +34,8 @@ function normalizeExternalLink(link: string | null | undefined): string | null {
 
 function normalizeSport(sport: string): string {
   const key = sport.trim().toLowerCase();
-  if (!key) throw new Error("Sport is required");
-  if (!SPORT_KEYS.has(key)) throw new Error("Invalid sport");
+  if (!key) throw new Error("Activity is required");
+  if (!SPORT_KEYS.has(key)) throw new Error("Invalid activity");
   return key;
 }
 

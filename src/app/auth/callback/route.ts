@@ -2,6 +2,7 @@
 // This is the second leg of the PKCE flow: we swap the one-time code for access + refresh tokens.
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse, type NextRequest } from 'next/server'
+import { writeProfileWithUsername } from '@/lib/queries/profiles'
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
@@ -41,22 +42,40 @@ export async function GET(request: NextRequest) {
 
         if (!profile) {
           if (isQuickJoin) {
-            // New user via quick-join: create a minimal profile and skip the onboarding flow.
-            // Username: display name lowercased, spaces to hyphens, plus a 4-digit suffix.
-            const displayName: string =
+            // New user via quick-join: create a minimal profile and skip the
+            // onboarding flow. The username comes from the shared generator
+            // (availability check, 20-char cap, short-name fallback, random
+            // suffix, retry on a unique clash), same as onboarding.
+            const displayName = (
               (user.user_metadata?.full_name as string | undefined) ??
               (user.user_metadata?.name as string | undefined) ??
-              'user'
-            const base = displayName
-              .toLowerCase()
-              .replace(/\s+/g, '-')
-              .replace(/[^a-z0-9-]/g, '')
-            const suffix = Math.floor(1000 + Math.random() * 9000)
-            await supabase.from('profiles').insert({
-              id: user.id,
-              full_name: displayName,
-              username: `${base}${suffix}`,
-            })
+              ''
+            ).trim()
+            const { username, error: insertError } =
+              await writeProfileWithUsername(supabase, displayName, (u) =>
+                supabase.from('profiles').insert({
+                  id: user.id,
+                  full_name: displayName || null,
+                  username: u,
+                }),
+              )
+            if (insertError) {
+              // Never continue without a profile: log it and fall back to
+              // onboarding, which creates the profile itself and then returns
+              // the user to the activity.
+              console.error('Quick-join profile insert failed', {
+                userId: user.id,
+                username,
+                code: insertError.code,
+                message: insertError.message,
+              })
+              return NextResponse.redirect(
+                new URL(
+                  `/onboarding?next=${encodeURIComponent(next as string)}`,
+                  origin,
+                ),
+              )
+            }
             return NextResponse.redirect(new URL(`${next}?join=true`, origin))
           }
           // A brand new user from a plain activity return (e.g. the private

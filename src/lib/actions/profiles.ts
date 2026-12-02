@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { USERNAME_RE } from "@/lib/utils/username";
 import { isValidSport } from "@/lib/utils/activity-validation";
+import { normalizeSportKeys } from "@/lib/utils/sport-config";
 import { isValidCity, normalizeCity } from "@/lib/utils/profile-validation";
 import { requireUser } from "@/lib/actions/require-user";
 
@@ -89,7 +90,10 @@ export async function updateProfile(data: {
     return { error: "Invalid notification setting" };
   }
 
-  if (!data.sports.every(isValidSport)) {
+  // Lowercase keys (matching activities.sport) before validation, so a
+  // display name or stray case never lands in profiles.sports.
+  const sportKeys = normalizeSportKeys(data.sports);
+  if (!sportKeys.every(isValidSport)) {
     return { error: "Choose activities from the list" };
   }
   if (data.full_name.trim().length > FULL_NAME_MAX) {
@@ -122,7 +126,7 @@ export async function updateProfile(data: {
       city,
       bio: data.bio.trim() || null,
       instagram_handle: data.instagram_handle.replace(/^@/, "").trim() || null,
-      sports: data.sports,
+      sports: sportKeys,
       notification_emails: data.notification_emails,
     })
     .eq("id", user.id);

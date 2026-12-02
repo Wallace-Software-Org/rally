@@ -89,6 +89,24 @@ describe.each([
   });
 });
 
+describe("interim legal values", () => {
+  it("uses the launch effective date and the interim retention period", () => {
+    expect(LEGAL_CONTACT_EMAIL).toBe("hello@rallytime.xyz");
+    expect(LEGAL_EFFECTIVE_DATE).toBe("December 2, 2026");
+    expect(WAIVER_RETENTION_PERIOD).toBe(
+      "as long as reasonably needed to resolve potential legal claims",
+    );
+  });
+
+  it("reads as a sentence in the privacy policy", async () => {
+    const { container } = await renderPage(PrivacyPage);
+    expect(container.textContent).toContain(
+      "for as long as reasonably needed to resolve potential legal claims.",
+    );
+    expect(container.textContent).toContain("Effective December 2, 2026");
+  });
+});
+
 describe("/privacy tables", () => {
   it("renders the markdown tables inside a horizontal scroll wrapper", async () => {
     await renderPage(PrivacyPage);

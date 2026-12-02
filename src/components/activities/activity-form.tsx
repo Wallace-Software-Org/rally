@@ -7,9 +7,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { cancelActivity } from "@/lib/actions/activities";
 import {
   getSportLabel,
+  isOtherSport,
   SPORTS_LIST,
   toKnownSport,
 } from "@/lib/utils/sport-config";
+import { LEGAL_CONTACT_EMAIL } from "@/lib/legal";
 import DatePicker from "@/components/ui/date-picker";
 import TimePicker from "@/components/ui/time-picker";
 import Select from "@/components/ui/select";
@@ -207,9 +209,13 @@ export default function ActivityForm({
 
   const [title, setTitle] = useState(initialData.title ?? "");
   // A prefilled activity no longer in the list (edit, duplicate, repeat of an
-  // old row) selects "Other", matching how its pill renders.
+  // old row) starts unselected: "Other" is not an option, so the host picks a
+  // current activity before saving.
+  const initialSportKey = initialData.sport?.trim()
+    ? toKnownSport(initialData.sport)
+    : "";
   const [selectedSport, setSelectedSport] = useState(
-    initialData.sport?.trim() ? toKnownSport(initialData.sport) : "",
+    isOtherSport(initialSportKey) ? "" : initialSportKey,
   );
   const [description, setDescription] = useState(initialData.description ?? "");
   const [date, setDate] = useState(startsAtParts.date);
@@ -482,7 +488,7 @@ export default function ActivityForm({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="field-label">Sport</label>
+            <label className="field-label">Activity</label>
             <Select
               value={selectedSport ? getSportLabel(selectedSport) : ""}
               onChange={(label) => {
@@ -490,12 +496,21 @@ export default function ActivityForm({
                 setSelectedSport(label.toLowerCase());
               }}
               options={SPORT_ITEMS}
-              placeholder="Select a sport"
+              placeholder="Select an activity"
               listClassName="max-h-[240px] overflow-y-auto"
             />
             {showSportError && (
-              <p className="field-error">Select a sport to continue</p>
+              <p className="field-error">Select an activity to continue</p>
             )}
+            <p className="text-xs text-brand-muted">
+              Missing an activity? Tell us at{" "}
+              <a
+                href={`mailto:${LEGAL_CONTACT_EMAIL}`}
+                className="underline underline-offset-2 hover:text-brand-text transition-colors duration-200"
+              >
+                {LEGAL_CONTACT_EMAIL}
+              </a>
+            </p>
           </div>
 
           <div className="flex flex-col gap-1.5">

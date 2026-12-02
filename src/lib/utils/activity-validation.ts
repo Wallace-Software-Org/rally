@@ -31,7 +31,7 @@ export function validateActivityInput(
   data: ActivityInput,
   opts: { requireFuture: boolean },
 ): string | null {
-  if (!isValidSport(data.sport)) return "Choose a valid sport";
+  if (!isValidSport(data.sport)) return "Choose a valid activity";
 
   const title = data.title.trim();
   if (!title) return "Title is required";

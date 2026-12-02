@@ -29,3 +29,13 @@ export function getSiteUrl(): string {
 
   return "http://localhost:3000";
 }
+
+/**
+ * The host + path shown before the username in the Profile link field, e.g.
+ * "rallytime.xyz/profile/". Resolve it on the server and pass it down, so the
+ * server render and the client one agree (getSiteUrl reads VERCEL_URL on the
+ * server and window.location.origin in the browser, which differ on previews).
+ */
+export function getProfileUrlPrefix(): string {
+  return `${getSiteUrl().replace(/^https?:\/\//, "")}/profile/`;
+}

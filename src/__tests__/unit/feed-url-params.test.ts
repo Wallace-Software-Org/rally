@@ -43,15 +43,17 @@ describe("parseFeedParams — activities", () => {
   });
 
   it("silently drops unknown slugs", () => {
-    expect(parse("activities=running,quidditch,tennis").sports).toEqual([
+    // yoga was removed from the list, so an old link drops it like any
+    // unknown slug.
+    expect(parse("activities=running,quidditch,yoga,tennis").sports).toEqual([
       "Running",
       "Tennis",
     ]);
   });
 
   it("collapses duplicates, preserving first-seen order", () => {
-    expect(parse("activities=tennis,running,tennis").sports).toEqual([
-      "Tennis",
+    expect(parse("activities=golf,running,golf").sports).toEqual([
+      "Golf",
       "Running",
     ]);
   });
@@ -89,7 +91,7 @@ describe("round-tripping", () => {
     { view: "map", sports: [] },
     { view: "calendar", sports: [] },
     { view: "map", sports: ["Running"] },
-    { view: "calendar", sports: ["Tennis", "Pickleball", "Other"] },
+    { view: "calendar", sports: ["Golf", "Pickleball", "Paddleboard"] },
   ];
 
   for (const state of cases) {

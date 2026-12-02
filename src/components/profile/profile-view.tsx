@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import type { ProfilePage } from "@/types";
 import ActivityPill from "@/components/ui/activity-pill";
@@ -25,20 +25,25 @@ import AttendingManager from "@/components/profile/attending-manager";
 // nothing when neither applies.
 function ActionRow({
   profile,
-  isOwner,
+  showEditProfile,
 }: {
   profile: ProfilePage;
-  isOwner: boolean;
+  // Owner only, and only while the Finish your profile card is hidden: the
+  // card's CTA already leads to the edit page, so two buttons would compete.
+  showEditProfile: boolean;
 }) {
   const hasInstagram = !!profile.instagram_handle;
-  if (!hasInstagram && !isOwner) return null;
+  if (!hasInstagram && !showEditProfile) return null;
 
-  // A visitor's row holds Instagram alone. Left at its own width rather than
-  // stretched across the card: full width would make it the loudest thing on
+  // When Instagram is alone in the row (a visitor, or an owner whose Edit
+  // profile is hidden behind the nudge), it keeps its own width rather than
+  // stretching across the card: full width would make it the loudest thing on
   // the profile for the viewer least likely to want it. The padding lands it at
   // roughly the width it has when it splits the row with Edit profile. At xl
   // both buttons stack full width as before.
-  const instagramWidth = isOwner ? "flex-1" : "flex-none px-6 xl:px-0";
+  const instagramWidth = showEditProfile
+    ? "flex-1"
+    : "flex-none px-6 xl:px-0";
 
   return (
     <div className="w-full flex gap-2 xl:flex-col">
@@ -53,7 +58,7 @@ function ActionRow({
           Instagram
         </a>
       )}
-      {isOwner && (
+      {showEditProfile && (
         <Link
           href="/profile/edit"
           className="btn-tier-2 text-sm flex-1 xl:w-full flex items-center justify-center gap-1.5"
@@ -107,10 +112,10 @@ function ShareFeedButton({ username }: { username: string }) {
 // one component, one tree, no forked layout.
 function IdentityCard({
   profile,
-  isOwner,
+  showEditProfile,
 }: {
   profile: ProfilePage;
-  isOwner: boolean;
+  showEditProfile: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4 xl:items-center">
@@ -160,19 +165,20 @@ function IdentityCard({
       {/* Tags read above the actions on mobile and below them at xl, which is
           where the sidebar has always carried them. Order only, same markup. */}
       {profile.sports.length > 0 && (
-        <div className="w-full xl:order-1">
-          <div className="xl:hidden">
-            <SportTagsScroller sports={profile.sports} />
-          </div>
-          <div className="hidden xl:flex flex-wrap gap-2 justify-center">
-            {profile.sports.map((sport) => (
-              <ActivityPill key={sport} sport={sport} />
-            ))}
-          </div>
+        // One wrapping row for every breakpoint: equal gap between pills and
+        // between rows, no scroll, no truncation. Alignment follows the
+        // identity card (left on mobile, centered at xl).
+        <div
+          data-testid="profile-activity-pills"
+          className="w-full xl:order-1 flex flex-wrap gap-2 xl:justify-center"
+        >
+          {profile.sports.map((sport) => (
+            <ActivityPill key={sport} sport={sport} />
+          ))}
         </div>
       )}
 
-      <ActionRow profile={profile} isOwner={isOwner} />
+      <ActionRow profile={profile} showEditProfile={showEditProfile} />
     </div>
   );
 }
@@ -218,72 +224,53 @@ function TabBar({
 
 // ── Completeness nudge ────────────────────────────────────────────────────────
 
-function NudgeCard() {
+// Owner-only. Tracks two items, a photo and at least one activity; Instagram
+// has its own nudge on join. Hidden when both are set (see showNudge), and the
+// copy and CTA name only what is missing.
+const NUDGE_COPY = {
+  photo: {
+    body: "Add a photo so people know who's showing up.",
+    cta: "Add a photo",
+  },
+  activities: {
+    body: "Pick the activities you're into so they show first in your feed.",
+    cta: "Pick activities",
+  },
+  both: {
+    body: "Add a photo and the activities you're into so people know who's showing up.",
+    cta: "Complete your profile",
+  },
+} as const;
+
+function NudgeCard({
+  missingPhoto,
+  missingActivities,
+}: {
+  missingPhoto: boolean;
+  missingActivities: boolean;
+}) {
+  const copy =
+    NUDGE_COPY[
+      missingPhoto && missingActivities
+        ? "both"
+        : missingPhoto
+          ? "photo"
+          : "activities"
+    ];
   return (
     <div className="w-full rounded-xl p-4 flex flex-col gap-3 bg-brand-surface border-[0.5px] border-brand-border">
       <div className="flex flex-col gap-1">
         <p className="text-sm font-semibold text-brand-text">
           Finish your profile
         </p>
-        <p className="text-sm text-brand-muted">
-          Add a photo and the activities you are into so people know who is
-          showing up.
-        </p>
+        <p className="text-sm text-brand-muted">{copy.body}</p>
       </div>
       <Link
         href="/profile/edit"
         className="btn-tier-1 flex items-center justify-center"
       >
-        Complete your profile
+        {copy.cta}
       </Link>
-    </div>
-  );
-}
-
-// ── Sport tags row ────────────────────────────────────────────────────────────
-// Horizontal scroll row. Scrolls via touch on mobile; this adds click-and-drag
-// scrolling for mouse users.
-
-function SportTagsScroller({ sports }: { sports: string[] }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const drag = useRef({ down: false, startX: 0, startScrollLeft: 0 });
-
-  function onMouseDown(e: React.MouseEvent) {
-    const el = scrollRef.current;
-    if (!el) return;
-    drag.current = {
-      down: true,
-      startX: e.pageX,
-      startScrollLeft: el.scrollLeft,
-    };
-  }
-
-  function onMouseMove(e: React.MouseEvent) {
-    const el = scrollRef.current;
-    if (!drag.current.down || !el) return;
-    e.preventDefault();
-    el.scrollLeft =
-      drag.current.startScrollLeft - (e.pageX - drag.current.startX);
-  }
-
-  function endDrag() {
-    drag.current.down = false;
-  }
-
-  return (
-    <div
-      ref={scrollRef}
-      onMouseDown={onMouseDown}
-      onMouseMove={onMouseMove}
-      onMouseUp={endDrag}
-      onMouseLeave={endDrag}
-      className="overflow-x-auto [&::-webkit-scrollbar]:hidden scrollbar-none cursor-grab active:cursor-grabbing select-none"
-    >
-      <div className="flex gap-2 w-fit">
-        {sports.map((sport) => (
-          <ActivityPill key={sport} sport={sport} />
-        ))}
-      </div>
     </div>
   );
 }
@@ -298,8 +285,17 @@ export default function ProfileView({
   currentUserId: string | null;
 }) {
   const isOwner = currentUserId === profile.id;
-  const showNudge =
-    isOwner && (!profile.avatar_url || profile.sports.length === 0);
+  const missingPhoto = !profile.avatar_url;
+  const missingActivities = profile.sports.length === 0;
+  const showNudge = isOwner && (missingPhoto || missingActivities);
+  // Edit profile and the nudge never show together; visitors see neither.
+  const showEditProfile = isOwner && !showNudge;
+  const nudge = showNudge && (
+    <NudgeCard
+      missingPhoto={missingPhoto}
+      missingActivities={missingActivities}
+    />
+  );
 
   // Attending is owner-only: a visitor has no business seeing which activities
   // someone has joined, with times and places. That leaves visitors one tab, so
@@ -316,9 +312,12 @@ export default function ProfileView({
           <div className="max-w-140 mx-auto">
             {/* Hero — the identity card carries the stats and tags inline */}
             <div className="px-6 pt-6 pb-7 flex flex-col gap-5">
-              <IdentityCard profile={profile} isOwner={isOwner} />
+              <IdentityCard
+                profile={profile}
+                showEditProfile={showEditProfile}
+              />
 
-              {showNudge && <NudgeCard />}
+              {nudge}
             </div>
 
             {/* Tab bar — owner only; a visitor sees Hosting as the whole body */}
@@ -354,10 +353,13 @@ export default function ProfileView({
           <div className="flex flex-col overflow-y-auto px-5 py-6 gap-4 xl:w-96">
             {/* Identity card */}
             <div className="w-full bg-brand-surface border border-brand-border rounded-xl p-5">
-              <IdentityCard profile={profile} isOwner={isOwner} />
+              <IdentityCard
+                profile={profile}
+                showEditProfile={showEditProfile}
+              />
             </div>
 
-            {showNudge && <NudgeCard />}
+            {nudge}
 
             {/* Stats card */}
             <div className="w-full bg-brand-surface border border-brand-border rounded-xl overflow-hidden">

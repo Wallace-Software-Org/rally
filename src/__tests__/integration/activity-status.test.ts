@@ -387,11 +387,11 @@ describe("createActivity validation", () => {
 });
 
 describe("updateActivity validation", () => {
-  it("rejects an invalid sport", async () => {
+  it("rejects an activity not in the list", async () => {
     const update = vi.fn();
     mockFrom.mockReturnValue({ update });
     const res = await updateActivity("a1", validActivity({ sport: "quidditch" }));
-    expect(res.error).toBe("Choose a valid sport");
+    expect(res.error).toBe("Choose a valid activity");
     expect(update).not.toHaveBeenCalled();
   });
 

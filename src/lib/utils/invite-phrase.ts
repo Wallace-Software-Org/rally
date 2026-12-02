@@ -5,20 +5,15 @@ import { toKnownSport } from "@/lib/utils/sport-config";
 // Add an emoji font to /public/fonts/ and the route's loadFonts() to re-enable.
 const INVITE_PHRASES: Record<string, string> = {
   running: "Let's go running!",
-  pickleball: "Let's go play pickleball!",
-  paddleboard: "Let's go paddleboarding!",
   hiking: "Let's go hiking!",
-  camping: "Let's go camping!",
-  cycling: "Let's go cycling!",
-  swimming: "Let's go swimming!",
-  gym: "Let's go lift!",
-  yoga: "Let's go do yoga!",
-  pilates: "Let's go do pilates!",
-  tennis: "Let's go play tennis!",
-  soccer: "Let's go play soccer!",
-  basketball: "Let's go play basketball!",
-  golf: "Let's go play golf!",
   walking: "Let's go for a walk!",
+  cycling: "Let's go cycling!",
+  pickleball: "Let's go play pickleball!",
+  tennis: "Let's go play tennis!",
+  golf: "Let's go play golf!",
+  camping: "Let's go camping!",
+  paddleboard: "Let's go paddleboarding!",
+  // Fallback for any stored activity no longer in the list.
   other: "Let's go!",
 };
 

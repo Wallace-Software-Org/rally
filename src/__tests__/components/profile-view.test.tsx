@@ -48,13 +48,18 @@ function makeProfile(over: Partial<ProfilePage> = {}): ProfilePage {
 const links = (name: string) => screen.queryAllByRole("link", { name });
 
 describe("ProfileView header action row", () => {
+  // A complete profile, so the Finish your profile nudge is hidden and the
+  // owner's Edit profile button shows.
+  const complete = (over: Partial<ProfilePage> = {}) =>
+    makeProfile({ avatar_url: "https://example.com/a.png", ...over });
+
   it("does not render the raw instagram handle as a pill", () => {
     render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
     expect(screen.queryByText("wallaceig")).not.toBeInTheDocument();
   });
 
   it("owner with instagram shows both, sharing the row", () => {
-    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    render(<ProfileView profile={complete()} currentUserId="u1" />);
     expect(links("Instagram").length).toBeGreaterThan(0);
     expect(links("Edit profile").length).toBeGreaterThan(0);
     // Instagram button links to the handle, labeled "Instagram".
@@ -79,7 +84,7 @@ describe("ProfileView header action row", () => {
   it("owner without instagram shows Edit profile only", () => {
     render(
       <ProfileView
-        profile={makeProfile({ instagram_handle: null })}
+        profile={complete({ instagram_handle: null })}
         currentUserId="u1"
       />,
     );
@@ -97,6 +102,52 @@ describe("ProfileView header action row", () => {
     );
     expect(links("Instagram").length).toBe(0);
     expect(links("Edit profile").length).toBe(0);
+  });
+
+  it.each<[string, Partial<ProfilePage>]>([
+    ["photo", { avatar_url: null }],
+    ["activities", { sports: [] }],
+    ["both", { avatar_url: null, sports: [] }],
+  ])(
+    "hides Edit profile while the nudge shows (missing %s)",
+    (_, over) => {
+      render(<ProfileView profile={complete(over)} currentUserId="u1" />);
+      expect(screen.queryAllByText("Finish your profile").length).toBeGreaterThan(0);
+      expect(links("Edit profile")).toHaveLength(0);
+    },
+  );
+
+  it("shows Edit profile again once the nudge is gone", () => {
+    render(<ProfileView profile={complete()} currentUserId="u1" />);
+    expect(screen.queryAllByText("Finish your profile")).toHaveLength(0);
+    expect(links("Edit profile").length).toBeGreaterThan(0);
+  });
+
+  it("owner with instagram behind the nudge keeps Instagram at its own width", () => {
+    render(<ProfileView profile={complete({ avatar_url: null })} currentUserId="u1" />);
+    expect(links("Instagram")[0]).toHaveClass("flex-none");
+    expect(links("Instagram")[0].className).not.toContain("flex-1");
+  });
+
+  it("owner without instagram behind the nudge has no action row buttons", () => {
+    render(
+      <ProfileView
+        profile={complete({ avatar_url: null, instagram_handle: null })}
+        currentUserId="u1"
+      />,
+    );
+    expect(links("Instagram")).toHaveLength(0);
+    expect(links("Edit profile")).toHaveLength(0);
+  });
+
+  it("leaves visitors unaffected by an incomplete profile", () => {
+    render(
+      <ProfileView profile={makeProfile({ avatar_url: null, sports: [] })} currentUserId="other" />,
+    );
+    expect(links("Instagram").length).toBeGreaterThan(0);
+    expect(links("Instagram")[0]).toHaveClass("flex-none");
+    expect(links("Edit profile")).toHaveLength(0);
+    expect(screen.queryAllByText("Finish your profile")).toHaveLength(0);
   });
 
   it("drops View feed for everyone", () => {
@@ -288,5 +339,101 @@ describe("ProfileView legal footer", () => {
   it("renders no site footer (feed, waiver, and legal pages only)", () => {
     render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+  });
+});
+
+describe("ProfileView finish-your-profile nudge", () => {
+  const AVATAR = "https://example.com/a.png";
+  // The card renders in both the mobile and xl trees.
+  const cards = () => screen.queryAllByText("Finish your profile");
+
+  it("asks for a photo only when the photo is missing", () => {
+    render(
+      <ProfileView profile={makeProfile({ avatar_url: null, sports: ["running"] })} currentUserId="u1" />,
+    );
+    expect(cards()).toHaveLength(2);
+    expect(
+      screen.getAllByText("Add a photo so people know who's showing up."),
+    ).toHaveLength(2);
+    expect(links("Add a photo")).toHaveLength(2);
+    expect(links("Add a photo")[0]).toHaveAttribute("href", "/profile/edit");
+  });
+
+  it("asks for activities only when they are missing", () => {
+    render(
+      <ProfileView profile={makeProfile({ avatar_url: AVATAR, sports: [] })} currentUserId="u1" />,
+    );
+    expect(
+      screen.getAllByText(
+        "Pick the activities you're into so they show first in your feed.",
+      ),
+    ).toHaveLength(2);
+    expect(links("Pick activities")).toHaveLength(2);
+    expect(links("Add a photo")).toHaveLength(0);
+  });
+
+  it("asks for both when both are missing", () => {
+    render(
+      <ProfileView profile={makeProfile({ avatar_url: null, sports: [] })} currentUserId="u1" />,
+    );
+    expect(
+      screen.getAllByText(
+        "Add a photo and the activities you're into so people know who's showing up.",
+      ),
+    ).toHaveLength(2);
+    expect(links("Complete your profile")).toHaveLength(2);
+  });
+
+  it("is hidden when both are set, Instagram or not", () => {
+    render(
+      <ProfileView
+        profile={makeProfile({ avatar_url: AVATAR, sports: ["running"], instagram_handle: null })}
+        currentUserId="u1"
+      />,
+    );
+    expect(cards()).toHaveLength(0);
+  });
+
+  it("is never shown to visitors", () => {
+    render(
+      <ProfileView profile={makeProfile({ avatar_url: null, sports: [] })} currentUserId="someone-else" />,
+    );
+    expect(cards()).toHaveLength(0);
+  });
+});
+
+describe("ProfileView activity pills", () => {
+  it("renders one wrapping row with equal gaps, no scroll container", () => {
+    render(
+      <ProfileView
+        profile={makeProfile({ sports: ["running", "hiking", "pickleball", "golf"] })}
+        currentUserId="u1"
+      />,
+    );
+    // The identity card renders once in the mobile tree and once in the xl
+    // tree; each now holds a single wrapping row (no separate scroller).
+    const rows = screen.getAllByTestId("profile-activity-pills");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toHaveClass("flex", "flex-wrap", "gap-2");
+      expect(row).not.toHaveClass("overflow-x-auto");
+      expect(row.querySelector(".overflow-x-auto")).toBeNull();
+      expect(row.querySelector(".truncate")).toBeNull();
+    }
+    // One pill per card, not a scroller copy plus a wrap copy.
+    expect(screen.getAllByText("Pickleball")).toHaveLength(2);
+  });
+
+  it("centers the row at xl only", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    for (const row of screen.getAllByTestId("profile-activity-pills")) {
+      expect(row).toHaveClass("xl:justify-center");
+      expect(row).not.toHaveClass("justify-center");
+    }
+  });
+
+  it("renders no row when there are no activities", () => {
+    render(<ProfileView profile={makeProfile({ sports: [] })} currentUserId="u1" />);
+    expect(screen.queryByTestId("profile-activity-pills")).toBeNull();
   });
 });

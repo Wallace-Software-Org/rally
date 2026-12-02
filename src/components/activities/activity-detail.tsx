@@ -21,7 +21,7 @@ import GroupChatModal from "@/components/activities/group-chat-modal";
 import JoinConfirmModal from "@/components/activities/join-confirm-modal";
 import BackButton from "@/components/ui/back-button";
 import Avatar from "@/components/ui/avatar";
-import { EditIcon } from "@/components/ui/icons";
+import { EditIcon, MapPinIcon } from "@/components/ui/icons";
 import {
   ACTIVITY_FULL_ERROR,
   getParticipantsWithHostFirst,
@@ -141,16 +141,10 @@ function LocationButton({
           onClick={() => setOpen((p) => !p)}
           className="flex items-center gap-2 text-brand-muted hover:text-brand-teal transition-colors duration-200 group"
         >
-          <svg
-            width="10"
-            height="12"
-            viewBox="0 0 8 10"
-            fill="currentColor"
-            className="flex-none text-brand-teal/70 group-hover:text-brand-teal transition-colors duration-200"
-            aria-hidden="true"
-          >
-            <path d="M4 0C2.07 0 .5 1.57.5 3.5.5 6.125 4 10 4 10S7.5 6.125 7.5 3.5C7.5 1.57 5.93 0 4 0Zm0 4.75A1.25 1.25 0 1 1 4 2.25a1.25 1.25 0 0 1 0 2.5Z" />
-          </svg>
+          <MapPinIcon
+            size={12}
+            className="text-brand-teal/70 group-hover:text-brand-teal transition-colors duration-200"
+          />
           <span className="group-hover:underline">{locationName}</span>
         </button>
         <span className="text-brand-muted/50 select-none">·</span>

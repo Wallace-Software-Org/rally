@@ -1,26 +1,21 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SPORTS_LIST, getSportLabel } from "@/lib/utils/sport-config";
 import { createProfile } from "./actions";
-import { checkUsername } from "@/lib/actions/profiles";
-import { USERNAME_RE, usernameHint } from "@/lib/utils/username";
 import { Logo } from "@/components/ui/logo";
-import type { UsernameStatus } from "@/types";
 
-const ACTIVITY_ITEMS = SPORTS_LIST.filter((s) => s !== "All" && s !== "Other");
+const ACTIVITY_ITEMS = SPORTS_LIST.filter((s) => s !== "All");
 
 const inputCls =
-  "field-base px-3.5 py-2.5 text-base xl:text-sm text-brand-text transition";
+  "field-base px-4 py-3 text-base xl:text-sm text-brand-text transition";
 
 export default function OnboardingFlow({
   defaultName,
-  defaultUsername,
   redirectTo,
 }: {
   defaultName: string;
-  defaultUsername: string;
   redirectTo: string;
 }) {
   const router = useRouter();
@@ -29,50 +24,9 @@ export default function OnboardingFlow({
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [name, setName] = useState(defaultName);
-  const [username, setUsername] = useState(defaultUsername);
-  // Tracks the last async check result, keyed to the username it was run against
-  const [checkResult, setCheckResult] = useState<{
-    username: string;
-    status: "available" | "taken" | "error";
-  } | null>(
-    defaultUsername ? { username: defaultUsername, status: "available" } : null,
-  );
-
   const [activities, setActivities] = useState<string[]>([]);
   const [bio, setBio] = useState("");
   const [instagram, setInstagram] = useState("");
-
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // idle / invalid / checking are derived; only the async result needs state
-  const usernameStatus: UsernameStatus = !username
-    ? "idle"
-    : !USERNAME_RE.test(username)
-      ? "invalid"
-      : checkResult?.username === username
-        ? checkResult.status
-        : "checking";
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!username || !USERNAME_RE.test(username)) return;
-
-    debounceRef.current = setTimeout(async () => {
-      try {
-        const result = await checkUsername(username);
-        setCheckResult({
-          username,
-          status: result.available ? "available" : "taken",
-        });
-      } catch {
-        setCheckResult({ username, status: "error" });
-      }
-    }, 1000);
-
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [username]);
 
   function toggleActivity(a: string) {
     setActivities((prev) =>
@@ -85,8 +39,7 @@ export default function OnboardingFlow({
     setSubmitError(null);
     const result = await createProfile({
       full_name: name,
-      username,
-      sports: activities,
+      sports: activities.map((a) => a.toLowerCase()),
       bio,
       instagram_handle: instagram,
     });
@@ -98,10 +51,10 @@ export default function OnboardingFlow({
     router.push(redirectTo);
   }
 
-  const step1Valid = name.trim().length > 0 && usernameStatus === "available";
+  // The username is generated server-side from this name on finish (and
+  // stays editable in Edit profile), so the name is all step 1 needs.
+  const step1Valid = name.trim().length > 0;
   const step2Valid = activities.length > 0;
-
-  const hint = usernameHint(usernameStatus, username);
 
   return (
     <div className="h-dvh flex flex-col bg-brand-bg overflow-hidden">
@@ -163,7 +116,7 @@ export default function OnboardingFlow({
             ))}
           </div>
 
-          {/* Step 1 — Name and username */}
+          {/* Step 1: display name */}
           {step === 1 && (
             <div className="flex flex-col gap-6">
               <div>
@@ -177,100 +130,16 @@ export default function OnboardingFlow({
 
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="field-label">
-                    Full name
+                  <label className="field-label" htmlFor="display-name">
+                    Display name
                   </label>
                   <input
+                    id="display-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Jane Smith"
                     className={inputCls}
                   />
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="field-label">
-                    Username
-                  </label>
-                  <div className="relative">
-                    <input
-                      value={username}
-                      onChange={(e) =>
-                        setUsername(
-                          e.target.value.replace(/\s/g, "").toLowerCase(),
-                        )
-                      }
-                      placeholder="janesmith"
-                      className={`${inputCls} pr-8 ${
-                        usernameStatus === "taken" || usernameStatus === "error"
-                          ? "border-brand-danger focus:ring-brand-danger/30"
-                          : usernameStatus === "available"
-                            ? "border-brand-teal focus:ring-brand-teal/40"
-                            : ""
-                      }`}
-                    />
-                    {/* Inline status icon */}
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                      {usernameStatus === "checking" && (
-                        <svg
-                          className="animate-spin w-4 h-4 text-brand-muted"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                        >
-                          <circle
-                            className="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="3"
-                          />
-                          <path
-                            className="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8v8H4z"
-                          />
-                        </svg>
-                      )}
-                      {usernameStatus === "available" && (
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 16 16"
-                          fill="none"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M3 8.5L6.5 12L13 5"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      )}
-                      {(usernameStatus === "taken" ||
-                        usernameStatus === "error") && (
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 16 16"
-                          fill="none"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M4 4L12 12M12 4L4 12"
-                            stroke="#CC3333"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                      )}
-                    </div>
-                  </div>
-                  {hint && (
-                    <p className={`text-xs ${hint.color}`}>{hint.text}</p>
-                  )}
                 </div>
               </div>
 
@@ -292,7 +161,7 @@ export default function OnboardingFlow({
                   What are you into?
                 </h1>
                 <p className="mt-1 text-sm text-brand-muted">
-                  Pick at least one activity to continue.
+                  Pick at least one. These show first in your feed.
                 </p>
               </div>
 
@@ -352,24 +221,25 @@ export default function OnboardingFlow({
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                     rows={3}
-                    placeholder="Your level, what you are training for, or just who you are."
+                    placeholder="Your level, what you're training for, or just who you are."
                     className={`${inputCls} resize-none`}
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="field-label">
-                    Instagram{" "}
+                  <label className="field-label" htmlFor="instagram-handle">
+                    Instagram handle{" "}
                     <span className="text-brand-muted font-normal">
                       (optional)
                     </span>
                   </label>
                   <input
+                    id="instagram-handle"
                     value={instagram}
                     onChange={(e) =>
                       setInstagram(e.target.value.replace(/^@/, ""))
                     }
-                    placeholder="yourhandle"
+                    placeholder="@yourhandle"
                     className={inputCls}
                   />
                   <p className="text-xs text-brand-muted">

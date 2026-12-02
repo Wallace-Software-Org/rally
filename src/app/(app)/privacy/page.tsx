@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import BackButton from "@/components/ui/back-button";
 import LegalMarkdown from "@/components/ui/legal-markdown";
 import SiteFooter from "@/components/nav/site-footer";
-import { getLegalMarkdown } from "@/lib/legal";
+import { getLegalMarkdown } from "@/lib/legal-content";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
