@@ -119,12 +119,52 @@ export async function writeProfileWithUsername(
   }
 }
 
+// Columns anon and authenticated may select on public.profiles (migration
+// 20261207120100_profiles_privacy_b_column_grants grants exactly these). lat, lng, and
+// notification_emails are owner-only: the owner reads them through
+// get_my_coordinates() and get_my_notification_emails(), never a select.
+export const PUBLIC_PROFILE_COLUMNS = [
+  "id",
+  "username",
+  "full_name",
+  "avatar_url",
+  "bio",
+  "city",
+  "sports",
+  "instagram_handle",
+  "created_at",
+] as const;
+
+export const OWNER_ONLY_PROFILE_COLUMNS = [
+  "lat",
+  "lng",
+  "notification_emails",
+] as const;
+
+// The signed-in user's own email preference. notification_emails is not
+// selectable by any client role; get_my_notification_emails() reads it for
+// auth.uid() only. Defaults to true (the column default) when there is no row.
+//
+// Not yet in the generated types (src/types/supabase.ts is generated from the
+// live schema), so the rpc is cast here, the same way the feed page casts
+// get_my_coordinates. Drop the cast after regenerating types.
+export async function getMyNotificationEmails(
+  supabase: SupabaseClient<Database>,
+): Promise<boolean> {
+  const { data } = await (
+    supabase.rpc as unknown as (
+      fn: "get_my_notification_emails",
+    ) => PromiseLike<{ data: boolean | null }>
+  )("get_my_notification_emails");
+  return data ?? true;
+}
+
 export async function getProfileById(userId: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
     .select(
-      "id, username, full_name, avatar_url, city, bio, instagram_handle, sports, notification_emails",
+      "id, username, full_name, avatar_url, city, bio, instagram_handle, sports",
     )
     .eq("id", userId)
     .single();
