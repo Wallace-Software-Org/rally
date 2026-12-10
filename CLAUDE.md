@@ -26,10 +26,14 @@ Supabase (auth + postgres + realtime). Mapbox GL. Deployed on Vercel at rallytim
 
 ## Branch + commit naming
 
-- feature/kebab-name, fix/kebab-name, chore/kebab-name, off dev
-- Commits: feat:, fix:, chore: prefixes matching the branch type
-- Delete branches after merge to dev
-- Run checks as separate commands, not chained cd one-liners (chains bypass permission allow rules)
+- Feature branches off an up-to-date dev (git pull dev first): feature/kebab-name, fix/kebab-name, chore/kebab-name.
+- Batch small related fixes into one short-lived branch per theme (e.g. fix/feed-filters) rather than one branch per tiny fix. Merge to dev within a day or two.
+- No sprint or week branches. dev is the integration branch (staging), main is the release.
+- Claude Code may commit and push its own feature branch after typecheck, lint, and vitest all pass. Commit prefixes feat:, fix:, chore: matching the branch type.
+- Claude Code never pushes to dev or main, never merges, never opens a PR, never force-pushes. Wallace opens and merges PRs into dev, and merges dev into main.
+- Never stage .claude/, .env files, or .handoff/.
+- Delete branches after merge to dev.
+- Run checks as separate commands, not chained cd one-liners (chains bypass permission allow rules).
 
 ## CI/CD
 
