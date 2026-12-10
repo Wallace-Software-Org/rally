@@ -206,7 +206,11 @@ export default function EditProfileForm({
     if (error) {
       setSaveError(error);
     } else {
-      router.push(username.trim() ? `/profile/${username.trim()}` : "/");
+      // replace keeps the submitted form out of history; ?updated=1 shows the
+      // owner a "Profile updated" banner, and the profile strips it on arrival.
+      router.replace(
+        username.trim() ? `/profile/${username.trim()}?updated=1` : "/",
+      );
     }
   }
 

@@ -22,3 +22,23 @@ export default function Skeleton({
     />
   );
 }
+
+// One line of text as a skeleton: the outer box is the real line's height
+// (its line-height, plus any margin) so the stack measures the same as the text
+// it stands in for, and the bar inside is the shorter, visible placeholder.
+// `line` sizes and positions the line; `bar` sizes the bar.
+export function SkeletonLine({
+  line,
+  bar,
+  delayIndex = 0,
+}: {
+  line: string;
+  bar: string;
+  delayIndex?: number;
+}) {
+  return (
+    <div aria-hidden="true" className={`flex items-center ${line}`}>
+      <Skeleton className={`rounded ${bar}`} delayIndex={delayIndex} />
+    </div>
+  );
+}

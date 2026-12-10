@@ -17,6 +17,8 @@ import { upcomingOpenCount } from "@/lib/utils/hosting";
 import ProfileSettingsMenu from "@/components/profile/profile-settings-menu";
 import HostingManager from "@/components/profile/hosting-manager";
 import AttendingManager from "@/components/profile/attending-manager";
+import Banner from "@/components/ui/banner";
+import { useFlashParam } from "@/hooks/use-flash-param";
 
 // ── Shared sub-components ─────────────────────────────────────────────────────
 
@@ -274,11 +276,26 @@ function NudgeCard({
 export default function ProfileView({
   profile,
   currentUserId,
+  showUpdatedBanner: initialShowUpdatedBanner = false,
 }: {
   profile: ProfilePage;
   currentUserId: string | null;
+  showUpdatedBanner?: boolean;
 }) {
   const isOwner = currentUserId === profile.id;
+
+  // After an Edit profile save (?updated=1). The page already gates it to the
+  // owner; isOwner here keeps the view safe on its own.
+  const [showUpdated, dismissUpdated] = useFlashParam(
+    "updated",
+    initialShowUpdatedBanner && isOwner,
+  );
+  // min-h-8 matches the dismiss button so the one line sits centered beside it.
+  const updatedBanner = showUpdated && (
+    <Banner onDismiss={dismissUpdated} className="flex items-center">
+      <span className="min-h-8 flex items-center">Profile updated</span>
+    </Banner>
+  );
   const missingPhoto = !profile.avatar_url;
   const missingActivities = profile.sports.length === 0;
   const showNudge = isOwner && (missingPhoto || missingActivities);
@@ -304,6 +321,7 @@ export default function ProfileView({
           <div className="max-w-140 mx-auto">
             {/* Hero — the identity card carries the stats and tags inline */}
             <div className="px-6 pt-6 pb-7 flex flex-col gap-5">
+              {updatedBanner}
               <IdentityCard profile={profile} isOwner={isOwner} />
 
               {nudge}
@@ -340,6 +358,8 @@ export default function ProfileView({
         <div className="flex-1 max-w-6xl xl:max-w-7xl mx-auto flex flex-cols min-h-0 pt-6 xl:pt-12 gap-6">
           {/* Sidebar */}
           <div className="flex flex-col overflow-y-auto px-5 py-6 gap-4 xl:w-96">
+            {updatedBanner}
+
             {/* Identity card */}
             <div className="w-full bg-brand-surface border border-brand-border rounded-xl p-5">
               <IdentityCard profile={profile} isOwner={isOwner} />

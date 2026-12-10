@@ -13,7 +13,9 @@ import type { ActivityDetail, JoinResult } from "@/types";
 import { joinActivity, leaveActivity } from "@/lib/actions/activities";
 import { useRealtimeParticipants } from "@/hooks/use-realtime-participants";
 import { useForcedFull } from "@/hooks/use-forced-full";
+import { useFlashParam } from "@/hooks/use-flash-param";
 import { AnimatePresence, motion } from "framer-motion";
+import Banner from "@/components/ui/banner";
 import ActivityPill from "@/components/ui/activity-pill";
 import MetaPill from "@/components/ui/meta-pill";
 import ShareStoryModal from "@/components/ui/share-story-modal";
@@ -314,7 +316,8 @@ export default function ActivityDetailView({
     participantCount,
     activity.max_participants,
   );
-  const [showPostedBanner, setShowPostedBanner] = useState(
+  const [showPostedBanner, dismissPostedBanner] = useFlashParam(
+    "posted",
     initialShowPostedBanner,
   );
   const [showJustJoinedBanner, setShowJustJoinedBanner] = useState(false);
@@ -341,25 +344,6 @@ export default function ActivityDetailView({
     document.addEventListener("mousedown", onOutside);
     return () => document.removeEventListener("mousedown", onOutside);
   }, [leaveConfirm]);
-
-  useEffect(() => {
-    if (!initialShowPostedBanner) return;
-
-    function hidePostedBanner() {
-      setShowPostedBanner(false);
-    }
-
-    const url = new URL(window.location.href);
-    url.searchParams.delete("posted");
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${url.pathname}${url.search}${url.hash}`,
-    );
-
-    window.addEventListener("pagehide", hidePostedBanner);
-    return () => window.removeEventListener("pagehide", hidePostedBanner);
-  }, [initialShowPostedBanner]);
 
   // Strip ?join=true once it has been acted on, so a refresh or a shared copy of
   // the URL does not reopen the modal.
@@ -687,7 +671,10 @@ export default function ActivityDetailView({
       <div className="page-with-back flex-1 overflow-y-auto px-3">
         {showPostedBanner && (
           <div className="px-4 pt-4 max-w-2xl mx-auto w-full">
-            <div className="relative rounded-xl border border-brand-teal bg-brand-teal/10 px-4 py-3 pr-12 text-sm font-medium text-brand-teal flex flex-wrap items-center justify-between gap-3">
+            <Banner
+              onDismiss={dismissPostedBanner}
+              className="flex flex-wrap items-center justify-between gap-3"
+            >
               <div className="flex flex-col gap-0.5">
                 <span>Your activity is live.</span>
                 {activity.visibility === "private" && (
@@ -706,14 +693,7 @@ export default function ActivityDetailView({
                   </button>
                 </div>
               )}
-              <button
-                onClick={() => setShowPostedBanner(false)}
-                aria-label="Dismiss"
-                className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-brand-teal hover:bg-brand-teal/10 transition-colors duration-200"
-              >
-                ×
-              </button>
-            </div>
+            </Banner>
           </div>
         )}
         {showJustJoinedBanner && (

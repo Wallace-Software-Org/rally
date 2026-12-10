@@ -1,27 +1,25 @@
-import Skeleton from "@/components/ui/skeleton";
+import Skeleton, { SkeletonLine } from "@/components/ui/skeleton";
 
-// Placeholder for edit-profile-form.tsx: avatar, full name, username, bio,
-// Instagram handle, the activities toggle, the email notifications row, then
-// Save changes and Sign out. Single max-w-lg column at every width, as the real
-// form is.
-function FieldSkeleton({
-  labelWidth,
-  height = "h-11.5",
-  delayIndex = 0,
-}: {
-  labelWidth: string;
-  height?: string;
-  delayIndex?: number;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Skeleton
-        className={`h-4 ${labelWidth} rounded`}
-        delayIndex={delayIndex}
-      />
-      <Skeleton className={`w-full ${height} rounded-xl`} delayIndex={delayIndex} />
-    </div>
-  );
+// Placeholder for edit-profile-form.tsx, field for field: avatar, Display name,
+// City, Your activities grid, Profile link, Bio, Instagram handle, email
+// notifications, Save changes, Sign out. Single max-w-lg column at every width,
+// as the real form is. Inputs are py-3 + text-base (text-sm at xl) + border, so
+// 50px, 46px at xl; labels are 14px at the inherited 1.5 line-height (21px);
+// helper lines are text-xs (16px).
+
+const INPUT = "w-full h-[50px] xl:h-[46px] rounded-xl";
+
+function Label({ width, delayIndex = 0 }: { width: string; delayIndex?: number }) {
+  return <SkeletonLine line="h-[21px]" bar={`h-3.5 ${width}`} delayIndex={delayIndex} />;
+}
+
+function Helper({ width, delayIndex = 0 }: { width: string; delayIndex?: number }) {
+  return <SkeletonLine line="h-4" bar={`h-3 ${width}`} delayIndex={delayIndex} />;
+}
+
+// Section dividers: mt-2 + 0.5px rule + pt-2, as in the form.
+function Divider() {
+  return <div className="mt-2 border-t-[0.5px] border-brand-border pt-2" />;
 }
 
 export default function Loading() {
@@ -38,31 +36,81 @@ export default function Loading() {
           {/* Avatar */}
           <Skeleton className="w-24 h-24 rounded-full" />
 
-          <FieldSkeleton labelWidth="w-20" delayIndex={1} />
-          <FieldSkeleton labelWidth="w-20" delayIndex={2} />
-          <FieldSkeleton labelWidth="w-8" height="h-24" delayIndex={3} />
-          <FieldSkeleton labelWidth="w-32" delayIndex={4} />
-
-          {/* Activities toggle row */}
-          <div className="flex items-center gap-2 py-1 my-4">
-            <Skeleton className="h-4 w-24 rounded" delayIndex={5} />
+          {/* Display name */}
+          <div className="flex flex-col gap-1.5">
+            <Label width="w-24" delayIndex={1} />
+            <Skeleton className={INPUT} delayIndex={1} />
           </div>
 
-          <div className="border-t-[0.5px] border-brand-border" />
+          {/* City */}
+          <div className="flex flex-col gap-1.5">
+            <Label width="w-28" delayIndex={2} />
+            <Skeleton className={INPUT} delayIndex={2} />
+            <Helper width="w-32" delayIndex={2} />
+          </div>
 
-          {/* Email notifications */}
+          {/* Your activities: heading (text-base), helper, then the 3x3 chip
+              grid (pt-1.5, chips py-3 + text-sm + border = 46px, gap-2) */}
+          <div className="flex flex-col gap-1.5">
+            <SkeletonLine line="h-6" bar="h-4 w-28" delayIndex={3} />
+            <Helper width="w-64" delayIndex={3} />
+            <div className="grid grid-cols-3 gap-2 pt-1.5">
+              {Array.from({ length: 9 }, (_, i) => (
+                <Skeleton
+                  key={i}
+                  className="h-[46px] rounded-xl"
+                  delayIndex={i % 3}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Profile link */}
+          <div className="flex flex-col gap-1.5">
+            <Label width="w-20" delayIndex={4} />
+            <Skeleton className={INPUT} delayIndex={4} />
+            <Helper width="w-44" delayIndex={4} />
+          </div>
+
+          {/* Bio: 3-row textarea, 98px (86px at xl) */}
+          <div className="flex flex-col gap-1.5">
+            <Label width="w-8" delayIndex={5} />
+            <Skeleton className="w-full h-[98px] xl:h-[86px] rounded-xl" delayIndex={5} />
+          </div>
+
+          {/* Instagram handle: text-sm label (20px) */}
+          <div className="flex flex-col gap-1.5">
+            <SkeletonLine line="h-5" bar="h-3.5 w-44" delayIndex={1} />
+            <Skeleton className={INPUT} delayIndex={1} />
+            <Helper width="w-56" delayIndex={1} />
+          </div>
+
+          <Divider />
+
+          {/* Email notifications: label + wrapped helper beside the toggle */}
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-1 min-w-0 flex-1">
-              <Skeleton className="h-4 w-36 rounded" />
-              <Skeleton className="h-3 w-full rounded" delayIndex={1} />
+              <Label width="w-36" />
+              <Helper width="w-full" delayIndex={1} />
+              <Helper width="w-full" delayIndex={1} />
+              <Helper width="w-1/2" delayIndex={1} />
             </div>
-            <Skeleton className="h-6 w-11 rounded-full flex-none" delayIndex={2} />
+            <div className="pt-0.5">
+              <Skeleton className="w-10 h-6 rounded-full flex-none" delayIndex={2} />
+            </div>
           </div>
 
-          <div className="border-t-[0.5px] border-brand-border" />
+          <Divider />
 
-          <Skeleton className="h-12 w-full rounded-xl" />
-          <Skeleton className="h-12 w-full rounded-xl" delayIndex={1} />
+          {/* Save changes: py-3.5 + text-sm, 48px */}
+          <Skeleton className="w-full h-12 rounded-xl" />
+
+          <Divider />
+
+          {/* Sign out: py-3.5 + text-sm + border, 50px, in a pt-2 mb-2 block */}
+          <div className="flex flex-col gap-2 pt-2 mb-2">
+            <Skeleton className="w-full h-[50px] rounded-xl" delayIndex={1} />
+          </div>
         </div>
       </div>
     </div>

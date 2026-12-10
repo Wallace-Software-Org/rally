@@ -1000,3 +1000,22 @@ describe("ActivityDetailView legal footer", () => {
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
   });
 });
+
+describe("ActivityDetailView — posted banner (shared Banner)", () => {
+  it("shows after posting, strips ?posted, and dismisses on click", () => {
+    window.history.replaceState(null, "", "/activity/x?posted=true");
+    render(
+      <ActivityDetailView
+        activity={mockActivity}
+        participantWaiverAccepted={true}
+        userId="host-1"
+        showPostedBanner
+      />,
+    );
+    expect(screen.getByText("Your activity is live.")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText("Your activity is live.")).not.toBeInTheDocument();
+    window.history.replaceState(null, "", "/");
+  });
+});

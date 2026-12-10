@@ -5,10 +5,13 @@ import ProfileView from "@/components/profile/profile-view";
 
 export default async function ProfilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ username: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { username } = await params;
+  const query = await searchParams;
   const supabase = await createClient();
 
   // The viewer is resolved first: the profile query needs it to decide whether
@@ -20,5 +23,16 @@ export default async function ProfilePage({
 
   if (!profile) notFound();
 
-  return <ProfileView profile={profile} currentUserId={user?.id ?? null} />;
+  // Edit profile lands here with ?updated=1 after a save. Owner only: anyone
+  // else opening a URL with the param sees nothing.
+  const showUpdatedBanner =
+    query.updated === "1" && !!user && user.id === profile.id;
+
+  return (
+    <ProfileView
+      profile={profile}
+      currentUserId={user?.id ?? null}
+      showUpdatedBanner={showUpdatedBanner}
+    />
+  );
 }

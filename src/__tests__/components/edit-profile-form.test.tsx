@@ -1,14 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import EditProfileForm from "@/components/profile/edit-profile-form";
+import { updateProfile } from "@/lib/actions/profiles";
 
-const { pushMock, refreshMock } = vi.hoisted(() => ({
+const { pushMock, replaceMock, refreshMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
+  replaceMock: vi.fn(),
   refreshMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: pushMock, refresh: refreshMock }),
+  useRouter: () => ({ push: pushMock, replace: replaceMock, refresh: refreshMock }),
 }));
 
 vi.mock("@/lib/actions/profiles", () => ({
@@ -185,5 +187,31 @@ describe("EditProfileForm Instagram copy", () => {
     ).toBeNull();
     // The fixed "@" prefix plus this placeholder reads "@yourhandle".
     expect(screen.getByPlaceholderText("yourhandle")).toBeInTheDocument();
+  });
+});
+
+describe("EditProfileForm save", () => {
+  beforeEach(() => {
+    replaceMock.mockClear();
+    pushMock.mockClear();
+    vi.mocked(updateProfile).mockReset();
+  });
+
+  it("replaces history with the profile and the updated flag on success", async () => {
+    vi.mocked(updateProfile).mockResolvedValue({ error: null } as never);
+    render(<EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />);
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(replaceMock).toHaveBeenCalledWith("/profile/wallace?updated=1"),
+    );
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("stays on the form with no redirect when the save fails", async () => {
+    vi.mocked(updateProfile).mockResolvedValue({ error: "Nope" } as never);
+    render(<EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />);
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Nope")).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
   });
 });

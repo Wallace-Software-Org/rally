@@ -461,3 +461,40 @@ describe("ProfileView activity pills", () => {
     expect(screen.queryByTestId("profile-activity-pills")).toBeNull();
   });
 });
+
+describe("ProfileView Profile updated banner", () => {
+  const banners = () => screen.queryAllByText("Profile updated");
+
+  it("shows for the owner when the page passes the updated flag", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" showUpdatedBanner />);
+    // Mobile and xl trees both mount; one copy each.
+    expect(banners()).toHaveLength(2);
+    for (const b of banners()) {
+      expect(b.closest("[role=status]")).toHaveClass("border-brand-teal", "bg-brand-teal/10");
+    }
+  });
+
+  it("does not show without the flag", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    expect(banners()).toHaveLength(0);
+  });
+
+  it("does not show to a visitor even with the flag", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="someone-else" showUpdatedBanner />);
+    expect(banners()).toHaveLength(0);
+  });
+
+  it("dismisses on click", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" showUpdatedBanner />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Dismiss" })[0]);
+    expect(banners()).toHaveLength(0);
+  });
+
+  it("strips the updated param from the URL so a refresh does not repeat it", () => {
+    window.history.replaceState(null, "", "/profile/wallace?updated=1&x=2");
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" showUpdatedBanner />);
+    expect(window.location.pathname).toBe("/profile/wallace");
+    expect(window.location.search).toBe("?x=2");
+    window.history.replaceState(null, "", "/");
+  });
+});
