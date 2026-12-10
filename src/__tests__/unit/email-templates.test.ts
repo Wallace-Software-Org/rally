@@ -3,6 +3,7 @@ import { render } from "@react-email/render";
 import { EMAIL_PALETTE } from "@/lib/brand";
 import {
   activityCancelledEmail,
+  founderNewActivityEmail,
   participantJoinedEmail,
   participantLeftEmail,
 } from "@/lib/email/templates";
@@ -129,5 +130,56 @@ describe("email layout", () => {
     // the old cream-on-teal while keeping brand teal.
     expect(html).toContain(EMAIL_PALETTE.buttonText.toLowerCase());
     expect(html).toContain(EMAIL_PALETTE.teal.toLowerCase());
+  });
+});
+
+describe("founderNewActivityEmail", () => {
+  const newActivity = {
+    ...activity,
+    title: "Morning run",
+    sport: "running",
+    locationName: "Papago Park",
+    participantCount: 1,
+  };
+
+  it("lists activity, title, host, Phoenix time, location, spots, and link", () => {
+    const { subject, text } = founderNewActivityEmail({
+      activity: newActivity,
+      hostName: "Dana Ortiz",
+      hostUsername: "dana",
+    });
+
+    expect(subject).toBe("New activity: Morning run");
+    expect(text).toContain("Activity: Running");
+    expect(text).toContain("Title: Morning run");
+    expect(text).toContain("Host: Dana Ortiz (@dana)");
+    expect(text).toContain("When: Friday, August 14 at 7:00 PM");
+    expect(text).toContain("Where: Papago Park");
+    expect(text).toContain("Spots: 5 spots left");
+    expect(text).toMatch(/^View activity: https?:\/\/\S+\/activity\/abc-123$/m);
+    // Copy rules: no em dashes, no double dashes.
+    expect(`${subject}\n${text}`).not.toMatch(/—|--/);
+  });
+
+  it("falls back when the host has no name and uses Open when uncapped", () => {
+    const { text } = founderNewActivityEmail({
+      activity: { ...newActivity, maxParticipants: null },
+      hostName: null,
+      hostUsername: "dana",
+    });
+    expect(text).toContain("Host: Unnamed host (@dana)");
+    expect(text).toContain("Spots: Open");
+  });
+
+  it("renders through the shared layout with its own footer", async () => {
+    const { react } = founderNewActivityEmail({
+      activity: newActivity,
+      hostName: "Dana Ortiz",
+      hostUsername: "dana",
+    });
+    const html = await render(react);
+    expect(html).toContain("Host: Dana Ortiz (@dana)");
+    expect(html).toContain("Sent to the Rally team when a public activity is posted.");
+    expect(html).not.toContain("activity notifications are on");
   });
 });

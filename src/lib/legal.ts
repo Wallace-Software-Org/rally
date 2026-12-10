@@ -7,6 +7,10 @@
 // {{RETENTION_PERIOD}} placeholders, so the documents themselves never change
 // when these do.
 export const LEGAL_CONTACT_EMAIL = "hello@rallytime.xyz";
+// Founder inbox for internal notices (a new public activity was posted). Sent
+// through the same Resend path as every other email, so EMAIL_TEST_REDIRECT
+// reroutes it to the test inbox outside Production.
+export const FOUNDER_NOTIFY_EMAIL = "hello@rallytime.xyz";
 export const LEGAL_EFFECTIVE_DATE = "December 2, 2026";
 export const WAIVER_RETENTION_PERIOD =
   "as long as reasonably needed to resolve potential legal claims";

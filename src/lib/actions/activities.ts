@@ -12,6 +12,7 @@ import { hasAcceptedWaiver } from "@/lib/queries/waivers";
 import { WAIVER_REQUIRED_ERROR } from "@/lib/waivers";
 import {
   notifyActivityCancelled,
+  notifyFounderNewActivity,
   notifyParticipantJoined,
   notifyParticipantLeft,
 } from "@/lib/email/notify";
@@ -207,6 +208,27 @@ export async function createActivity(data: {
       .eq("creator_id", user.id);
 
     return { error: partErr.message };
+  }
+
+  // Tell the founder inbox about new public activities. Private ones are
+  // unlisted and edits never notify. Runs after the response via after(), and
+  // swallow-and-log: a mail failure must never block or fail the create.
+  if ((visibility ?? "public") === "public") {
+    const notice = {
+      id: activity.id,
+      title: data.title,
+      sport,
+      startsAt: data.starts_at,
+      locationName: data.location_name,
+      maxParticipants: data.max_participants,
+    };
+    after(async () => {
+      try {
+        await notifyFounderNewActivity(supabase, notice, user.id);
+      } catch (err) {
+        console.error("[email] founder new activity notice failed", err);
+      }
+    });
   }
 
   revalidatePath("/");

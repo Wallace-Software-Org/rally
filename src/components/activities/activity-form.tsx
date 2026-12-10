@@ -730,8 +730,11 @@ export default function ActivityForm({
                     : "Only joinable via link"}
                 </span>
               </div>
+              {/* On means public. New activities start public (and so on);
+                  repeat and edit carry the source activity's visibility. */}
               <Toggle
-                checked={visibility === "private"}
+                checked={visibility === "public"}
+                label="Public activity"
                 onChange={() =>
                   setVisibility((v) => (v === "public" ? "private" : "public"))
                 }

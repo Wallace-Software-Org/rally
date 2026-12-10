@@ -120,9 +120,13 @@ const bodyStyle = {
 export function EmailLayout({
   preview,
   children,
+  footer,
 }: {
   preview: string;
   children: ReactNode;
+  // Replaces the notification-settings footer. Only for internal notices that
+  // are not driven by the recipient's notification toggle.
+  footer?: ReactNode;
 }) {
   const settingsUrl = `${getSiteUrl()}/profile/edit`;
   return (
@@ -180,16 +184,20 @@ export function EmailLayout({
             className="email-footer"
             style={{ fontSize: "12px", lineHeight: "18px", color: EMAIL_PALETTE.muted, margin: 0 }}
           >
-            You are getting this because activity notifications are on. Manage
-            them in your{" "}
-            <Link
-              href={settingsUrl}
-              className="email-link"
-              style={{ color: EMAIL_PALETTE.muted, textDecoration: "underline" }}
-            >
-              profile settings
-            </Link>
-            .
+            {footer ?? (
+              <>
+                You are getting this because activity notifications are on.
+                Manage them in your{" "}
+                <Link
+                  href={settingsUrl}
+                  className="email-link"
+                  style={{ color: EMAIL_PALETTE.muted, textDecoration: "underline" }}
+                >
+                  profile settings
+                </Link>
+                .
+              </>
+            )}
           </Text>
         </Container>
       </Body>

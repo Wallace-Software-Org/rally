@@ -5,7 +5,8 @@
 export type NotificationType =
   | "activity_cancelled"
   | "participant_joined"
-  | "participant_left";
+  | "participant_left"
+  | "founder_new_activity";
 
 // EMAIL_TEST_REDIRECT reroutes every recipient to a single test inbox in
 // non-production (Preview + local), and prefixes the real recipient into the

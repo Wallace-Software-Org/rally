@@ -3,8 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/supabase";
 import { getNotificationRecipient } from "./client";
 import { sendNotification, sendNotificationBatch } from "./send";
+import { FOUNDER_NOTIFY_EMAIL } from "@/lib/legal";
 import {
   activityCancelledEmail,
+  founderNewActivityEmail,
+  type NewActivityInfo,
   participantJoinedEmail,
   participantLeftEmail,
   type ActivityInfo,
@@ -202,5 +205,37 @@ export async function notifyActivityCancelled(
     activityId,
     messages,
     idempotencyKey: `cancel:${activityId}`,
+  });
+}
+
+// New public activity -> founder inbox. Called from createActivity via after()
+// for public creates only (never edits, never private). The activity details
+// come from the action, which just inserted them; only the host's name and
+// username are read here, through the host's own client. Not a user
+// notification, so there is no recipient lookup or opt-in check.
+export async function notifyFounderNewActivity(
+  supabase: DB,
+  activity: Omit<NewActivityInfo, "participantCount">,
+  hostId: string,
+): Promise<void> {
+  const { data: host } = await supabase
+    .from("profiles")
+    .select("full_name, username")
+    .eq("id", hostId)
+    .maybeSingle();
+
+  const content = founderNewActivityEmail({
+    // The host auto-joins on create, so the count is 1.
+    activity: { ...activity, participantCount: 1 },
+    hostName: host?.full_name ?? null,
+    hostUsername: host?.username ?? null,
+  });
+
+  await sendNotification({
+    type: "founder_new_activity",
+    activityId: activity.id,
+    to: FOUNDER_NOTIFY_EMAIL,
+    content,
+    idempotencyKey: `founder-new:${activity.id}`,
   });
 }
