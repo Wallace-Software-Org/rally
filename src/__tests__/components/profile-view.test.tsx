@@ -26,6 +26,10 @@ vi.mock("@/components/profile/hosting-manager", () => ({
 vi.mock("@/components/profile/attending-manager", () => ({
   default: () => <div>attending-list</div>,
 }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock("@/lib/actions/profiles", () => ({ signOut: vi.fn() }));
 
 function makeProfile(over: Partial<ProfilePage> = {}): ProfilePage {
   return {
@@ -48,8 +52,6 @@ function makeProfile(over: Partial<ProfilePage> = {}): ProfilePage {
 const links = (name: string) => screen.queryAllByRole("link", { name });
 
 describe("ProfileView header action row", () => {
-  // A complete profile, so the Finish your profile nudge is hidden and the
-  // owner's Edit profile button shows.
   const complete = (over: Partial<ProfilePage> = {}) =>
     makeProfile({ avatar_url: "https://example.com/a.png", ...over });
 
@@ -58,101 +60,123 @@ describe("ProfileView header action row", () => {
     expect(screen.queryByText("wallaceig")).not.toBeInTheDocument();
   });
 
-  it("owner with instagram shows both, sharing the row", () => {
-    render(<ProfileView profile={complete()} currentUserId="u1" />);
-    expect(links("Instagram").length).toBeGreaterThan(0);
-    expect(links("Edit profile").length).toBeGreaterThan(0);
-    // Instagram button links to the handle, labeled "Instagram".
-    expect(links("Instagram")[0]).toHaveAttribute(
-      "href",
-      "https://instagram.com/wallaceig",
-    );
-    // Side by side below xl, stacked full width at xl.
-    expect(links("Instagram")[0]).toHaveClass("flex-1", "xl:w-full");
-    expect(links("Edit profile")[0]).toHaveClass("flex-1", "xl:w-full");
+  it.each([
+    ["owner", "u1"],
+    ["visitor", "other"],
+    ["signed-out visitor", null],
+  ])("has no Edit profile button in the header for the %s", (_, viewer) => {
+    render(<ProfileView profile={complete()} currentUserId={viewer} />);
+    expect(links("Edit profile")).toHaveLength(0);
+    expect(screen.queryAllByRole("button", { name: "Edit profile" })).toHaveLength(0);
   });
 
-  it("visitor with instagram shows Instagram only, unstretched", () => {
-    render(<ProfileView profile={makeProfile()} currentUserId="other" />);
-    expect(links("Instagram").length).toBeGreaterThan(0);
-    expect(links("Edit profile").length).toBe(0);
-    // Alone in the row it keeps its own width instead of filling the card.
-    expect(links("Instagram")[0]).toHaveClass("flex-none", "xl:w-full");
-    expect(links("Instagram")[0].className).not.toContain("flex-1");
+  it.each([
+    ["owner", "u1"],
+    ["visitor", "other"],
+  ])("gives Instagram the full row for the %s", (_, viewer) => {
+    render(<ProfileView profile={complete()} currentUserId={viewer} />);
+    const ig = links("Instagram");
+    expect(ig.length).toBeGreaterThan(0);
+    expect(ig[0]).toHaveAttribute("href", "https://instagram.com/wallaceig");
+    for (const el of ig) {
+      expect(el).toHaveClass("w-full");
+      expect(el).not.toHaveClass("flex-none");
+      expect(el).not.toHaveClass("flex-1");
+    }
   });
 
-  it("owner without instagram shows Edit profile only", () => {
+  it("renders no action row without instagram", () => {
     render(
       <ProfileView
         profile={complete({ instagram_handle: null })}
         currentUserId="u1"
       />,
     );
-    expect(links("Instagram").length).toBe(0);
-    expect(links("Edit profile").length).toBeGreaterThan(0);
-    expect(links("Edit profile")[0]).toHaveClass("flex-1", "xl:w-full");
-  });
-
-  it("visitor without instagram shows no action buttons", () => {
-    render(
-      <ProfileView
-        profile={makeProfile({ instagram_handle: null })}
-        currentUserId="other"
-      />,
-    );
-    expect(links("Instagram").length).toBe(0);
-    expect(links("Edit profile").length).toBe(0);
+    expect(links("Instagram")).toHaveLength(0);
   });
 
   it.each<[string, Partial<ProfilePage>]>([
     ["photo", { avatar_url: null }],
     ["activities", { sports: [] }],
-    ["both", { avatar_url: null, sports: [] }],
   ])(
-    "hides Edit profile while the nudge shows (missing %s)",
+    "shows the nudge and the gear together (missing %s)",
     (_, over) => {
       render(<ProfileView profile={complete(over)} currentUserId="u1" />);
       expect(screen.queryAllByText("Finish your profile").length).toBeGreaterThan(0);
-      expect(links("Edit profile")).toHaveLength(0);
+      expect(
+        screen.queryAllByRole("button", { name: "Profile settings" }).length,
+      ).toBeGreaterThan(0);
     },
   );
-
-  it("shows Edit profile again once the nudge is gone", () => {
-    render(<ProfileView profile={complete()} currentUserId="u1" />);
-    expect(screen.queryAllByText("Finish your profile")).toHaveLength(0);
-    expect(links("Edit profile").length).toBeGreaterThan(0);
-  });
-
-  it("owner with instagram behind the nudge keeps Instagram at its own width", () => {
-    render(<ProfileView profile={complete({ avatar_url: null })} currentUserId="u1" />);
-    expect(links("Instagram")[0]).toHaveClass("flex-none");
-    expect(links("Instagram")[0].className).not.toContain("flex-1");
-  });
-
-  it("owner without instagram behind the nudge has no action row buttons", () => {
-    render(
-      <ProfileView
-        profile={complete({ avatar_url: null, instagram_handle: null })}
-        currentUserId="u1"
-      />,
-    );
-    expect(links("Instagram")).toHaveLength(0);
-    expect(links("Edit profile")).toHaveLength(0);
-  });
-
-  it("leaves visitors unaffected by an incomplete profile", () => {
-    render(
-      <ProfileView profile={makeProfile({ avatar_url: null, sports: [] })} currentUserId="other" />,
-    );
-    expect(links("Instagram").length).toBeGreaterThan(0);
-    expect(links("Instagram")[0]).toHaveClass("flex-none");
-    expect(links("Edit profile")).toHaveLength(0);
-    expect(screen.queryAllByText("Finish your profile")).toHaveLength(0);
-  });
 
   it("drops View feed for everyone", () => {
     render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
     expect(links("View feed").length).toBe(0);
+  });
+});
+
+describe("ProfileView settings gear", () => {
+  const gears = () =>
+    screen.queryAllByRole("button", { name: "Profile settings" });
+
+  it("shows the gear to the owner in both layout trees", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    expect(gears()).toHaveLength(2);
+  });
+
+  it.each([
+    ["visitor", "other"],
+    ["signed-out visitor", null],
+  ])("never shows the gear to a %s", (_, viewer) => {
+    render(<ProfileView profile={makeProfile()} currentUserId={viewer} />);
+    expect(gears()).toHaveLength(0);
+    expect(screen.queryByTestId("profile-settings")).toBeNull();
+  });
+
+  it("sits in the top right corner, out of the flow", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    for (const corner of screen.getAllByTestId("profile-settings")) {
+      expect(corner).toHaveClass("absolute", "right-0", "xl:-top-2", "xl:-right-2");
+      // Anchored to the avatar row, top edge level with the centered 60px
+      // avatar on mobile.
+      expect(corner).toHaveClass("top-[calc(50%-30px)]");
+      expect(corner.parentElement).toHaveClass("relative", "items-center");
+      expect(corner.parentElement).toContainElement(
+        corner.parentElement!.querySelector(".w-15"),
+      );
+    }
+  });
+
+  it("draws a 32px box with the standard brand border and no fill", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    const gear = gears()[0];
+    expect(gear).toHaveClass("w-8", "h-8", "border", "border-brand-border", "bg-transparent", "text-brand-warm");
+    expect(gear).not.toHaveClass("w-10");
+    expect(gear).not.toHaveClass("border-[1.5px]");
+    expect(gear).not.toHaveClass("border-brand-warm");
+    // Hover: icon to text color, border darkens slightly, never a fill.
+    expect(gear).toHaveClass("hover:text-brand-text", "hover:border-brand-border-hover");
+    expect(gear.className).not.toMatch(/hover:bg-/);
+  });
+
+  it("keeps a 40px tap target with an invisible hit area around the 32px box", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    // after:-inset-1 extends 4px each side: 32 + 8 = 40px, outside the layout.
+    expect(gears()[0]).toHaveClass("relative", "after:absolute", "after:-inset-1");
+  });
+
+  it("reserves right padding on mobile so the name never runs under it", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="u1" />);
+    for (const col of screen.getAllByTestId("profile-name-column")) {
+      expect(col).toHaveClass("pr-12", "xl:pr-0");
+    }
+  });
+
+  it("reserves no padding for visitors", () => {
+    render(<ProfileView profile={makeProfile()} currentUserId="other" />);
+    for (const col of screen.getAllByTestId("profile-name-column")) {
+      expect(col).not.toHaveClass("pr-12");
+    }
   });
 });
 

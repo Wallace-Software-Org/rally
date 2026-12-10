@@ -123,10 +123,12 @@ const chevron = (open: boolean) => (
 // One trigger + panel + option treatment for every feed filter so their styling
 // (active state, panel bg, rows, headers) lives in a single place.
 
-// Outside-click close behavior shared by all filter dropdowns. Panels are fixed
-// positioned (see FilterPanel), so they don't follow scroll; close on any scroll
-// outside the panel and on resize to avoid a detached, drifting menu.
-function useDropdown() {
+// Outside-click close behavior shared by all filter dropdowns (and the profile
+// settings menu). Panels are fixed positioned (see FilterPanel), so they don't
+// follow scroll; close on any scroll outside the panel and on resize to avoid a
+// detached, drifting menu. Escape closes and hands focus back to the trigger,
+// the first button inside ref.
+export function useDropdown() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -143,11 +145,18 @@ function useDropdown() {
     function onResize() {
       setOpen(false);
     }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    }
     document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onKeyDown);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResize);
     };
@@ -191,14 +200,17 @@ function FilterPill({
 // Dropdown panel container. scroll adds a capped, brand-scrollbar scroll area.
 // Fixed positioned (anchored under its trigger) so it escapes the mobile filter
 // bar's horizontal-scroll overflow clip. Anchors inward when the trigger sits
-// past the viewport midpoint so it never runs off the right edge.
-function FilterPanel({
+// past the viewport midpoint so it never runs off the right edge. align="end"
+// always right-aligns it to the trigger (a menu under a corner button).
+export function FilterPanel({
   scroll = false,
   minWidth = "min-w-36",
+  align = "auto",
   children,
 }: {
   scroll?: boolean;
   minWidth?: string;
+  align?: "auto" | "end";
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -213,12 +225,12 @@ function FilterPanel({
     if (!trigger) return;
     const r = trigger.getBoundingClientRect();
     const top = r.bottom + 6;
-    if (r.left > window.innerWidth / 2) {
+    if (align === "end" || r.left > window.innerWidth / 2) {
       setPos({ top, right: Math.round(window.innerWidth - r.right) });
     } else {
       setPos({ top, left: Math.round(r.left) });
     }
-  }, []);
+  }, [align]);
 
   return (
     <div

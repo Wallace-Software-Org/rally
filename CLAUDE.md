@@ -39,6 +39,7 @@ Supabase (auth + postgres + realtime). Mapbox GL. Deployed on Vercel at rallytim
 ## Brand
 
 - Light and dark mode native. No white backgrounds anywhere. No gradients, no shadows. Minimal and spacious.
+- Shadow exception: floating overlays (dropdown panels, menus, modals) may use the existing soft shadow so they lift off the page. Cards and buttons stay flat.
 - Primary accent teal: #4A9B8E (canonical, also share card background). NOTE: an older #1D9E75 exists in stale notes; #4A9B8E is correct.
 - Logo: green dot + Rally wordmark, font-weight 600
 - Cards: beige surface bg, 0.5px borders, rounded
@@ -94,7 +95,7 @@ Disabled buttons: hover rules scoped &:hover:not(:disabled), and disabled sets c
 
 - All feed filter pills use the shared primitives: useDropdown, FilterPill, FilterPanel, FilterOption (src/components/activities/activity-filters.tsx). Never build a bespoke dropdown.
 - Pills in order: Activities (multiselect, grouped Your activities / Other activities for logged-in users with sports; flat ungrouped list when logged out or sports empty), Time, Distance, Show (All / Hosting / Attending, single-select, logged-in only, rightmost).
-- FilterPanel uses fixed positioning, edge-aware (flips anchor near the right viewport edge), closes on outside scroll.
+- FilterPanel uses fixed positioning, edge-aware (flips anchor near the right viewport edge, or always right-aligned with align="end"), closes on outside scroll. useDropdown closes on outside click, scroll, resize, and Escape (focus returns to the trigger). useDropdown and FilterPanel are exported for reuse (the profile settings menu); never build a bespoke dropdown.
 - Hosting = creator_id === userId. Attending = joined and not creator. Mutually exclusive by definition.
 - Filters combine as AND.
 - Distance pill: reads "Distance" when no coords exist, radius value when they do. Geolocation is requested ONLY by the Enable location button inside the panel, never on page load. Works for signed-out users (client state); profile coord writes stay auth-gated.
@@ -189,7 +190,7 @@ join_activity(uuid) function: SECURITY DEFINER, locks the activity row, checks s
 - Repeat opens the create form PREFILLED from the source activity (title exact, all fields), dated to the next future occurrence of the source weekday/time via nextWeeklyOccurrence(). It never inserts directly. DST-naive (fine for Phoenix, revisit for multi-market).
 - Cancel is a status change to 'cancelled', never a delete. Lives in the edit page danger zone, not on cards. Cancelled activities are excluded from the feed and from joining; cards show struck title + Cancelled tag + "N people had joined".
 - Profile: Hosting tab is first and DEFAULT for all viewers (owner and visitor). Hosting tab = management hub (Upcoming/Past sections, past collapsed, richer cards with Edit / Copy link / Group chat / Share to Story). Attending mirrors it read-only (host line, quiet Leave with confirm). Non-owners see a read-only list with cancelled hidden. Tab counts = upcoming non-cancelled only.
-- Profile header: identity stack is avatar, name, username, bio, then stacked full-width action buttons: Instagram (teal border, all viewers with handle set) above Edit profile (btn-tier-2, owner only, hidden while the "Finish your profile" card shows; the card's CTA leads to the edit page instead).
+- Profile header: identity stack is avatar, name, city, bio, then a full-width Instagram button (teal border, all viewers with handle set). Owner only: a gear (aria-label "Profile settings") in the identity card's top right (name row on mobile with reserved right padding, card corner at xl) opens ProfileSettingsMenu on the shared useDropdown + FilterPanel (align="end"): Edit profile (/profile/edit) and Sign out (danger color, signOut action, lands on the feed). No Edit profile button in the header. Sign out also stays at the bottom of the Edit profile page. Visitors never see the gear. The "Finish your profile" card shows independently of the gear.
 - Timezones: starts_at is a UTC instant; in-app rendering is viewer-local; the OG share card is intentionally pinned to America/Phoenix (activity-local). Multi-market support is backlogged.
 - external_link: when set, Join becomes Register (opens external), Rally members shown separately
 - Service-role access goes through one server-only admin client, getAdminClient() in src/lib/supabase/admin.ts (SUPABASE_SECRET_KEY, service_role, bypasses RLS; server-only import + runtime window guard). Use it only for reads and writes that deliberately need to bypass RLS, behind narrow purpose-built functions; never hand the client out or use it for a query the publishable-key clients in src/lib/supabase/ can do. Current uses: (1) email notifications' recipient lookup, getNotificationRecipient in src/lib/email/client.ts, which calls get_notification_recipient to read auth.users for the address. That function is granted to service_role only, never authenticated: user ids are already visible via participant lists, so an authenticated grant would be a working email-enumeration path. (2) waiver acceptance inserts (see Waivers).

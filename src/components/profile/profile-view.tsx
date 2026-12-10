@@ -7,7 +7,6 @@ import ActivityPill from "@/components/ui/activity-pill";
 import AvatarCircle from "@/components/ui/avatar";
 import {
   InstagramIcon,
-  EditIcon,
   LinkIcon,
   CheckIcon,
   MapPinIcon,
@@ -15,58 +14,29 @@ import {
 import { getSiteUrl } from "@/lib/utils/site-url";
 import { COPY_FEEDBACK_MS } from "@/lib/brand";
 import { upcomingOpenCount } from "@/lib/utils/hosting";
+import ProfileSettingsMenu from "@/components/profile/profile-settings-menu";
 import HostingManager from "@/components/profile/hosting-manager";
 import AttendingManager from "@/components/profile/attending-manager";
 
 // ── Shared sub-components ─────────────────────────────────────────────────────
 
-// Profile header action row: Instagram (when set, all viewers) and Edit profile
-// (owner only). Side by side on mobile, stacked full width at xl. Renders
-// nothing when neither applies.
-function ActionRow({
-  profile,
-  showEditProfile,
-}: {
-  profile: ProfilePage;
-  // Owner only, and only while the Finish your profile card is hidden: the
-  // card's CTA already leads to the edit page, so two buttons would compete.
-  showEditProfile: boolean;
-}) {
-  const hasInstagram = !!profile.instagram_handle;
-  if (!hasInstagram && !showEditProfile) return null;
-
-  // When Instagram is alone in the row (a visitor, or an owner whose Edit
-  // profile is hidden behind the nudge), it keeps its own width rather than
-  // stretching across the card: full width would make it the loudest thing on
-  // the profile for the viewer least likely to want it. The padding lands it at
-  // roughly the width it has when it splits the row with Edit profile. At xl
-  // both buttons stack full width as before.
-  const instagramWidth = showEditProfile
-    ? "flex-1"
-    : "flex-none px-6 xl:px-0";
+// Profile header action row: Instagram, when set, for every viewer. Edit
+// profile moved into the owner's gear menu, so Instagram is always alone here
+// and takes the full row. Renders nothing without a handle.
+function ActionRow({ profile }: { profile: ProfilePage }) {
+  if (!profile.instagram_handle) return null;
 
   return (
-    <div className="w-full flex gap-2 xl:flex-col">
-      {hasInstagram && (
-        <a
-          href={`https://instagram.com/${profile.instagram_handle}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${instagramWidth} xl:w-full flex items-center justify-center gap-1.5 rounded-[10px] border border-brand-teal bg-transparent text-brand-teal text-sm font-semibold py-3 hover:bg-brand-teal/15 transition-colors duration-200`}
-        >
-          <InstagramIcon size={14} />
-          Instagram
-        </a>
-      )}
-      {showEditProfile && (
-        <Link
-          href="/profile/edit"
-          className="btn-tier-2 text-sm flex-1 xl:w-full flex items-center justify-center gap-1.5"
-        >
-          <EditIcon size={14} />
-          Edit profile
-        </Link>
-      )}
+    <div className="w-full flex">
+      <a
+        href={`https://instagram.com/${profile.instagram_handle}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="w-full flex items-center justify-center gap-1.5 rounded-[10px] border border-brand-teal bg-transparent text-brand-teal text-sm font-semibold py-3 hover:bg-brand-teal/15 transition-colors duration-200"
+      >
+        <InstagramIcon size={14} />
+        Instagram
+      </a>
     </div>
   );
 }
@@ -110,17 +80,36 @@ function ShareFeedButton({ username }: { username: string }) {
 // xl the card is a roomy sidebar, so it keeps the centered treatment. This is
 // the documented exception to the xl-only rule: alignment and stacking inside
 // one component, one tree, no forked layout.
+//
+// The owner's settings gear sits in the top right corner: on the name row on
+// mobile, in the card's corner at xl. It is out of the flow, so on mobile the
+// name column reserves right padding to keep the name from running under it,
+// and at xl it never pulls the centered stack off center.
 function IdentityCard({
   profile,
-  showEditProfile,
+  isOwner,
 }: {
   profile: ProfilePage;
-  showEditProfile: boolean;
+  isOwner: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4 xl:items-center">
-      {/* Avatar beside the name on mobile, above it at xl */}
-      <div className="w-full flex items-center gap-3.5 xl:flex-col xl:gap-4">
+      {/* Avatar beside the name on mobile, above it at xl. relative anchors
+          the gear to this row. */}
+      <div className="relative w-full flex items-center gap-3.5 xl:flex-col xl:gap-4">
+        {isOwner && (
+          // Mobile: top edge level with the avatar's. The avatar (60px) is
+          // centered in the row, so its top is 50% - 30px whether or not the
+          // text column (with a city) is taller than it. xl: the card corner;
+          // the row starts at the card's content top there, so -2 lands 12px
+          // inside the card edge.
+          <div
+            data-testid="profile-settings"
+            className="absolute top-[calc(50%-30px)] right-0 xl:-top-2 xl:-right-2 z-10"
+          >
+            <ProfileSettingsMenu />
+          </div>
+        )}
         <AvatarCircle
           src={profile.avatar_url}
           name={profile.full_name}
@@ -132,7 +121,12 @@ function IdentityCard({
             the counts at 13px, so the hierarchy carries the reading order
             without any of the three competing. One even gap between them, so a
             missing city changes nothing but the line count. */}
-        <div className="min-w-0 flex-1 flex flex-col xl:flex-none xl:items-center xl:text-center">
+        <div
+          data-testid="profile-name-column"
+          className={`min-w-0 flex-1 flex flex-col xl:flex-none xl:items-center xl:text-center ${
+            isOwner ? "pr-12 xl:pr-0" : ""
+          }`}
+        >
           {/* relative anchors the copy icon at xl, where it leaves the flow so
               the name alone is what gets centered. */}
           <div className="relative flex items-center gap-1 min-w-0">
@@ -178,7 +172,7 @@ function IdentityCard({
         </div>
       )}
 
-      <ActionRow profile={profile} showEditProfile={showEditProfile} />
+      <ActionRow profile={profile} />
     </div>
   );
 }
@@ -288,8 +282,6 @@ export default function ProfileView({
   const missingPhoto = !profile.avatar_url;
   const missingActivities = profile.sports.length === 0;
   const showNudge = isOwner && (missingPhoto || missingActivities);
-  // Edit profile and the nudge never show together; visitors see neither.
-  const showEditProfile = isOwner && !showNudge;
   const nudge = showNudge && (
     <NudgeCard
       missingPhoto={missingPhoto}
@@ -312,10 +304,7 @@ export default function ProfileView({
           <div className="max-w-140 mx-auto">
             {/* Hero — the identity card carries the stats and tags inline */}
             <div className="px-6 pt-6 pb-7 flex flex-col gap-5">
-              <IdentityCard
-                profile={profile}
-                showEditProfile={showEditProfile}
-              />
+              <IdentityCard profile={profile} isOwner={isOwner} />
 
               {nudge}
             </div>
@@ -353,10 +342,7 @@ export default function ProfileView({
           <div className="flex flex-col overflow-y-auto px-5 py-6 gap-4 xl:w-96">
             {/* Identity card */}
             <div className="w-full bg-brand-surface border border-brand-border rounded-xl p-5">
-              <IdentityCard
-                profile={profile}
-                showEditProfile={showEditProfile}
-              />
+              <IdentityCard profile={profile} isOwner={isOwner} />
             </div>
 
             {nudge}
