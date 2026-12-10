@@ -165,15 +165,34 @@ export function useDropdown() {
   return { open, setOpen, ref };
 }
 
+// Fixed width per pill so it doesn't jump as its label changes. Each value is
+// the pill's longest normal label measured in Geist medium (Activities (9),
+// This weekend, Any distance, Attending) plus padding, gap, chevron, and border
+// at the roomier xl sizing, rounded up. In em so it tracks the pill's font size
+// at both breakpoints. min = max: anything longer truncates instead of growing.
+const PILL_WIDTH = {
+  activities: "min-w-[9.75em] max-w-[9.75em]",
+  time: "min-w-[10.25em] max-w-[10.25em]",
+  distance: "min-w-[10em] max-w-[10em]",
+  show: "min-w-[8.5em] max-w-[8.5em]",
+} as const;
+
+type PillWidth = keyof typeof PILL_WIDTH;
+
 // Trigger pill. Active = teal text + teal border, neutral background (no fill).
+// Label is centered in the space left of the chevron, which stays pinned to the
+// right edge. Mouse focus shows no outline; keyboard focus gets the brand ring
+// (matches field-base).
 function FilterPill({
   label,
+  width,
   open,
   active,
   disabled = false,
   onClick,
 }: {
   label: string;
+  width: PillWidth;
   open: boolean;
   active: boolean;
   disabled?: boolean;
@@ -183,7 +202,7 @@ function FilterPill({
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`flex items-center gap-1 rounded-full border px-4 py-2 text-sm xl:px-3.5 xl:py-1.5 xl:text-xs font-medium transition-colors duration-200 ${
+      className={`flex items-center gap-1 rounded-full border px-4 py-2 text-sm xl:px-3.5 xl:py-1.5 xl:text-xs font-medium transition-colors duration-200 outline-none focus-visible:ring-[1.5px] focus-visible:ring-brand-teal ${PILL_WIDTH[width]} ${
         disabled
           ? "cursor-not-allowed border-brand-border text-brand-muted opacity-60"
           : active
@@ -191,7 +210,7 @@ function FilterPill({
             : "cursor-pointer border-brand-border text-brand-muted hover:border-brand-border-hover pill-hover-tint"
       }`}
     >
-      {label}
+      <span className="min-w-0 flex-1 truncate text-center">{label}</span>
       {chevron(open)}
     </button>
   );
@@ -309,6 +328,7 @@ export function ShowPicker({
     <div ref={ref} className="relative flex-none">
       <FilterPill
         label={label}
+        width="show"
         open={open}
         active={isActive}
         onClick={() => setOpen((p) => !p)}
@@ -351,6 +371,7 @@ export function DatePickerPill({
     <div ref={ref} className="relative flex-none">
       <FilterPill
         label={label}
+        width="time"
         open={open}
         active={isActive}
         onClick={() => setOpen((p) => !p)}
@@ -406,6 +427,7 @@ export function DistancePickerPill({
     <div ref={ref} className="relative flex-none">
       <FilterPill
         label={label}
+        width="distance"
         open={open}
         active={isActive}
         onClick={() => setOpen((p) => !p)}
@@ -533,6 +555,7 @@ export function ActivitiesPicker({
     <div ref={ref} className="relative flex-none">
       <FilterPill
         label={label}
+        width="activities"
         open={open}
         active={isActive}
         onClick={() => setOpen((p) => !p)}

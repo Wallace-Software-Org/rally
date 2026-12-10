@@ -266,12 +266,13 @@ export default function ActivityFeed({
     setCalendarMonth(currentYearMonth(keyToDate(key)));
   }
 
-  // Resets every filter pill to its default. Used by the "Clear filters" action
-  // in the filters-exclude-everything empty state.
+  // Resets every filter pill to its unfiltered state (Distance to Any distance,
+  // not the 100 mi first-load default). Used by the "Clear filters" action in
+  // the filters-exclude-everything empty state.
   function clearFilters() {
     setSports([]);
     setDateFilter("all");
-    setDistance(DEFAULT_DISTANCE_FILTER);
+    setDistance("any");
     setShow("all");
   }
 

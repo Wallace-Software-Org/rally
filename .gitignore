@@ -45,3 +45,6 @@ supabase/.temp
 
 # Planning chat handoff files
 .handoff/
+
+# claude code local settings
+.claude/settings.local.json
