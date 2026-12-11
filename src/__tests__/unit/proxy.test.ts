@@ -72,6 +72,28 @@ describe("proxy auth gate", () => {
     },
   );
 
+  it("lets an anonymous POST reach the /monitoring Sentry tunnel", async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+    const { proxy } = await import("@/proxy");
+    const request = new NextRequest(
+      new URL("/monitoring?o=1&p=2", "https://rallytime.xyz"),
+      {
+        method: "POST",
+        headers: { "content-type": "application/x-sentry-envelope" },
+        body: "{}",
+      },
+    );
+    const response = await proxy(request);
+    expect(response.status).not.toBe(307);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("does not open look-alike paths next to /monitoring", async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+    const response = await run("/monitoring-admin");
+    expect(response.status).toBe(307);
+  });
+
   it("still redirects a signed-out visitor away from a non-public route", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     const response = await run("/profile/someone-else");

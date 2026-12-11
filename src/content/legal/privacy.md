@@ -38,6 +38,7 @@ We share data only with services that run Rally for us:
 | Mapbox | Map views and the place names you search for when posting an activity |
 | Resend | Your email address and activity details, to send emails you opted into |
 | Google | Sign-in only |
+| Sentry | Error reports when something breaks (browser, page, and error details; no names or emails) |
 
 If you open directions to an activity, Apple Maps or Google Maps receives that location. If you open someone's Instagram link, Instagram receives that visit. We may disclose data if the law requires it.
 

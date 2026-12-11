@@ -11,6 +11,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 // WordmarkHeader for a signed-out visitor, and getActivitiesByUser only ever
 // selects visibility "public" rows — no private activity reaches this page
 // for anyone, owner included), matching /activity's public-read pattern.
+// /monitoring is the Sentry tunnel: the browser posts error reports there for
+// any visitor, signed in or not, and a login redirect would drop them.
 const PUBLIC_PATHS = [
   '/login',
   '/auth',
@@ -22,6 +24,7 @@ const PUBLIC_PATHS = [
   '/feed',
   '/opengraph-image',
   '/manifest.webmanifest',
+  '/monitoring',
 ]
 
 // The per-activity share card feeds the detail page's og:image, so crawlers

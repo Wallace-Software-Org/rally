@@ -11,7 +11,7 @@ export const LEGAL_CONTACT_EMAIL = "hello@rallytime.xyz";
 // through the same Resend path as every other email, so EMAIL_TEST_REDIRECT
 // reroutes it to the test inbox outside Production.
 export const FOUNDER_NOTIFY_EMAIL = "hello@rallytime.xyz";
-export const LEGAL_EFFECTIVE_DATE = "December 2, 2026";
+export const LEGAL_EFFECTIVE_DATE = "December 11, 2026";
 export const WAIVER_RETENTION_PERIOD =
   "as long as reasonably needed to resolve potential legal claims";
 
