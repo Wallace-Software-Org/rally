@@ -73,7 +73,7 @@ export default async function Image() {
                 lineHeight: 1.2,
               }}
             >
-              Don&apos;t do your hobbies alone
+              Hobbies are better with people
             </div>
           </div>
         </div>

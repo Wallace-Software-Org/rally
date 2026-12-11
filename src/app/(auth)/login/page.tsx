@@ -36,7 +36,7 @@ export default function LoginPage() {
             </span>
           </div>
           <p className="mt-2 text-sm text-brand-muted">
-            Don&apos;t do your hobbies alone.
+            Hobbies are better with people.
           </p>
         </div>
 

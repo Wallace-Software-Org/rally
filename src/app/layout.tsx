@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 const TITLE = "Rally";
 const DESCRIPTION =
-  "Don't do your hobbies alone. Post what you're doing and see who's coming, for active people in Phoenix and Scottsdale.";
+  "Hobbies are better with people. See who's running or hiking near you in Phoenix and Scottsdale. Join in, or post your own.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),

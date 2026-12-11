@@ -22,10 +22,8 @@ vi.mock("@/lib/actions/profiles", () => ({ updateUserLocation: vi.fn() }));
 
 import ActivityFeed from "@/components/activities/activity-feed";
 
-const HEADLINE = "Don't do your hobbies alone.";
-const MOBILE_SUB = "See who's already going near you. Join in, or post your own.";
-const DESKTOP_SUB =
-  "See who's already running or hiking near you. Join in, or post your own.";
+const HEADLINE = "Hobbies are better with people.";
+const SUBLINE = "See who's running or hiking near you. Join in, or post your own.";
 
 function renderFeed(userId: string | null) {
   return render(
@@ -47,9 +45,18 @@ describe("signed-out feed intro", () => {
     const desktop = screen.getByTestId("signed-out-intro-desktop");
 
     expect(within(mobile).getByRole("heading", { name: HEADLINE })).toBeInTheDocument();
-    expect(within(mobile).getByText(MOBILE_SUB)).toBeInTheDocument();
+    expect(within(mobile).getByText(SUBLINE)).toBeInTheDocument();
     expect(within(desktop).getByRole("heading", { name: HEADLINE })).toBeInTheDocument();
-    expect(within(desktop).getByText(DESKTOP_SUB)).toBeInTheDocument();
+    expect(within(desktop).getByText(SUBLINE)).toBeInTheDocument();
+  });
+
+  it("renders the same subtext in both variants", () => {
+    renderFeed(null);
+    const sub = (id: string) =>
+      within(screen.getByTestId(id)).getByText(/near you/).textContent;
+    expect(sub("signed-out-intro-mobile")).toBe(SUBLINE);
+    expect(sub("signed-out-intro-desktop")).toBe(sub("signed-out-intro-mobile"));
+    expect(screen.queryByText(/already going/)).toBeNull();
   });
 
   it("has no button", () => {
