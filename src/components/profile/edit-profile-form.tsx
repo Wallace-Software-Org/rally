@@ -306,11 +306,22 @@ export default function EditProfileForm({
             </div>
             {/* Always mounted and one line tall, so the form below never
                 shifts when an upload starts or ends. leading-5 keeps the
-                uploading text and the 14px error on the same line height. */}
+                uploading text and the 14px error on the same line height.
+                Short statuses sit centered in a w-24 slot, exactly under the
+                avatar (the parent is items-start, so the slot starts where
+                the avatar does). nowrap keeps them on one line; both are
+                narrower than 96px, and any overflow would run right, never
+                past the form's left edge. Errors are longer, so the slot goes
+                full width and start-aligned for them. Only the width changes,
+                so the reserved height holds in every state. */}
             <p
               data-testid="avatar-status"
               aria-live="polite"
-              className="min-h-5 text-xs leading-5"
+              className={`min-h-5 text-xs leading-5 ${
+                uploadError && !uploading
+                  ? "w-full text-left"
+                  : "w-24 text-center whitespace-nowrap"
+              }`}
             >
               {uploading ? (
                 <span className="text-brand-muted">Uploading...</span>
