@@ -46,8 +46,8 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
 }
 
 // Sends only from Vercel production and preview deployments; local dev and CI
-// send nothing.
-export const sentryEnvironment = process.env.NEXT_PUBLIC_VERCEL_ENV ?? "development";
+// send nothing. NEXT_PUBLIC_SENTRY_ENV is set from VERCEL_ENV in next.config.ts.
+export const sentryEnvironment = process.env.NEXT_PUBLIC_SENTRY_ENV ?? "development";
 export const sentryEnabled =
-  process.env.NEXT_PUBLIC_VERCEL_ENV === "production" ||
-  process.env.NEXT_PUBLIC_VERCEL_ENV === "preview";
+  process.env.NEXT_PUBLIC_SENTRY_ENV === "production" ||
+  process.env.NEXT_PUBLIC_SENTRY_ENV === "preview";

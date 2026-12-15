@@ -4,6 +4,12 @@ import path from "path";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Sentry environment, inlined at build time into client, server, and edge
+  // bundles. VERCEL_ENV is always set during Vercel builds (production or
+  // preview) and unset locally and in CI, where Sentry stays off.
+  env: {
+    NEXT_PUBLIC_SENTRY_ENV: process.env.VERCEL_ENV ?? "development",
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "lh3.googleusercontent.com" },

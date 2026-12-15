@@ -85,7 +85,7 @@ describe("scrubEvent", () => {
 
 describe("enable flags", () => {
   it("stays off outside Vercel (local dev and CI)", () => {
-    // The test env sets no NEXT_PUBLIC_VERCEL_ENV.
+    // The test env sets no NEXT_PUBLIC_SENTRY_ENV.
     expect(sentryEnabled).toBe(false);
     expect(sentryEnvironment).toBe("development");
   });
