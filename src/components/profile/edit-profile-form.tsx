@@ -3,12 +3,10 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   uploadAvatar,
   updateProfile,
   checkUsername,
-  signOut,
 } from "@/lib/actions/profiles";
 import { USERNAME_RE, usernameHint } from "@/lib/utils/username";
 import { CITY_MAX } from "@/lib/utils/profile-validation";
@@ -165,22 +163,6 @@ export default function EditProfileForm({
     [],
   );
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [signOutConfirm, setSignOutConfirm] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    const { error } = await signOut();
-    if (!error) {
-      // Land on the feed in its logged-out state. refresh() clears the cached
-      // server components so no stale signed-in UI carries over.
-      router.push("/");
-      router.refresh();
-    } else {
-      setSigningOut(false);
-    }
-  }
-
   // Phone photos arrive at several megabytes, over the server action body limit,
   // which rejects the request before any server-side check can answer. Resize in
   // the browser first, and clear the uploading state in every path so the button
@@ -499,39 +481,6 @@ export default function EditProfileForm({
           >
             {submitting ? "Saving..." : "Save changes"}
           </button>
-
-          <div className="mt-2 border-t-[0.5px] border-brand-border pt-2" />
-
-          {/* Sign out */}
-          <div className="flex flex-col gap-2 pt-2 mb-2">
-            <button
-              onClick={() =>
-                signOutConfirm ? handleSignOut() : setSignOutConfirm(true)
-              }
-              disabled={signingOut}
-              className="w-full flex items-center justify-center rounded-xl text-sm font-semibold py-3.5 border border-brand-danger text-brand-danger hover:bg-brand-danger/10 transition-colors duration-200 disabled:opacity-40"
-            >
-              {signingOut
-                ? "Signing out..."
-                : signOutConfirm
-                  ? "Confirm sign out?"
-                  : "Sign out"}
-            </button>
-            <AnimatePresence initial={false}>
-              {signOutConfirm && !signingOut && (
-                <motion.button
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 16 }}
-                  transition={{ duration: 0.2 }}
-                  onClick={() => setSignOutConfirm(false)}
-                  className="w-full flex items-center justify-center text-sm text-brand-muted py-1 hover:text-brand-text transition-colors duration-200"
-                >
-                  Cancel
-                </motion.button>
-              )}
-            </AnimatePresence>
-          </div>
         </div>
       </div>
     </div>

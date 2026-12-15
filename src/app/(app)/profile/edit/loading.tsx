@@ -2,7 +2,7 @@ import Skeleton, { SkeletonLine } from "@/components/ui/skeleton";
 
 // Placeholder for edit-profile-form.tsx, field for field: avatar, Display name,
 // City, Your activities grid, Profile link, Bio, Instagram handle, email
-// notifications, Save changes, Sign out. Single max-w-lg column at every width,
+// notifications, Save changes. Single max-w-lg column at every width,
 // as the real form is. Inputs are py-3 + text-base (text-sm at xl) + border, so
 // 50px, 46px at xl; labels are 14px at the inherited 1.5 line-height (21px);
 // helper lines are text-xs (16px).
@@ -33,8 +33,11 @@ export default function Loading() {
         </div>
 
         <div className="flex flex-col gap-5 px-4 pt-6 pb-10 max-w-lg mx-auto w-full">
-          {/* Avatar */}
-          <Skeleton className="w-24 h-24 rounded-full" />
+          {/* Avatar, then its always-mounted status line (gap-2 + 20px) */}
+          <div className="flex flex-col items-start gap-2">
+            <Skeleton className="w-24 h-24 rounded-full" />
+            <div className="h-5" />
+          </div>
 
           {/* Display name */}
           <div className="flex flex-col gap-1.5">
@@ -104,13 +107,6 @@ export default function Loading() {
 
           {/* Save changes: py-3.5 + text-sm, 48px */}
           <Skeleton className="w-full h-12 rounded-xl" />
-
-          <Divider />
-
-          {/* Sign out: py-3.5 + text-sm + border, 50px, in a pt-2 mb-2 block */}
-          <div className="flex flex-col gap-2 pt-2 mb-2">
-            <Skeleton className="w-full h-[50px] rounded-xl" delayIndex={1} />
-          </div>
         </div>
       </div>
     </div>

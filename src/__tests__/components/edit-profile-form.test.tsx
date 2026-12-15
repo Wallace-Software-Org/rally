@@ -17,7 +17,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/actions/profiles", () => ({
-  signOut: vi.fn(async () => ({ error: null })),
   checkUsername: vi.fn(async () => ({ available: true })),
   uploadAvatar: vi.fn(),
   updateProfile: vi.fn(),
@@ -89,25 +88,6 @@ describe("EditProfileForm city and profile link", () => {
     expect(
       screen.getByText("At least 3 characters required."),
     ).toBeInTheDocument();
-  });
-});
-
-describe("EditProfileForm sign out", () => {
-  beforeEach(() => {
-    pushMock.mockClear();
-    refreshMock.mockClear();
-  });
-
-  it("redirects to the feed (not the sign-in page) after signing out", async () => {
-    render(<EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />);
-
-    // First click arms the confirm state, second click signs out.
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm sign out?" }));
-
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/"));
-    expect(refreshMock).toHaveBeenCalled();
-    expect(pushMock).not.toHaveBeenCalledWith("/login");
   });
 });
 
@@ -205,6 +185,14 @@ function editCity(value: string) {
 function saveButton() {
   return screen.getByRole("button", { name: "Save changes" });
 }
+
+describe("EditProfileForm sign out", () => {
+  it("does not render Sign out; it lives only in the gear menu", () => {
+    render(<EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />);
+    expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
+    expect(screen.queryByText(/sign out/i)).toBeNull();
+  });
+});
 
 describe("EditProfileForm save", () => {
   beforeEach(() => {

@@ -42,14 +42,13 @@ describe("profile loading skeleton", () => {
 });
 
 describe("edit profile loading skeleton", () => {
-  it("mirrors the form: avatar, the 3x3 activities grid, and both buttons", () => {
+  it("mirrors the form: avatar, the 3x3 activities grid, and Save changes", () => {
     const { container } = render(<EditProfileLoading />);
     expect(screen.getByRole("heading", { name: "Edit profile" })).toBeInTheDocument();
     expect(container.querySelector(".w-24.h-24.rounded-full")).not.toBeNull();
     const grid = container.querySelector(".grid.grid-cols-3")!;
     expect(grid.children).toHaveLength(9);
-    // Save changes (48px) and Sign out (50px).
+    // Save changes (48px) ends the page; Sign out lives only in the gear menu.
     expect(container.querySelector(".h-12.w-full")).not.toBeNull();
-    expect(container.querySelector(".h-\\[50px\\].w-full")).not.toBeNull();
   });
 });
