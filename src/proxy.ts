@@ -22,6 +22,9 @@ const PUBLIC_PATHS = [
   '/feed',
   '/opengraph-image',
   '/manifest.webmanifest',
+  // Sentry tunnel (tunnelRoute in next.config.ts): browser error reports post
+  // here, including from anonymous visitors, so it must not redirect to /login.
+  '/monitoring',
 ]
 
 // The per-activity share card feeds the detail page's og:image, so crawlers

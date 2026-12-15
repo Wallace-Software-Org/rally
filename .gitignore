@@ -48,3 +48,6 @@ supabase/.temp
 
 # claude code local settings
 .claude/settings.local.json
+
+# Sentry Config File
+.env.sentry-build-plugin
