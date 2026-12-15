@@ -264,6 +264,34 @@ describe("EditProfileForm avatar upload", () => {
     );
   });
 
+  it("keeps one status slot mounted before, during, and after an upload", async () => {
+    let resolve!: (v: { url: string; error: null }) => void;
+    vi.mocked(uploadAvatar).mockReturnValue(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
+    const { container } = render(
+      <EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />,
+    );
+    const before = screen.getByTestId("avatar-status");
+    expect(before).toHaveAttribute("aria-live", "polite");
+    expect(before).toHaveClass("min-h-5");
+    expect(before).toBeEmptyDOMElement();
+
+    pickFile(container);
+    await waitFor(() =>
+      expect(screen.getByTestId("avatar-status")).toHaveTextContent("Uploading..."),
+    );
+    // Same node throughout: the slot never unmounts, so nothing below moves.
+    expect(screen.getByTestId("avatar-status")).toBe(before);
+
+    await waitFor(() => expect(uploadAvatar).toHaveBeenCalled());
+    resolve({ url: NEW_URL, error: null });
+    await waitFor(() => expect(screen.getByTestId("avatar-status")).toBeEmptyDOMElement());
+    expect(screen.getByTestId("avatar-status")).toBe(before);
+  });
+
   it("clears Uploading and shows the error when the action fails", async () => {
     vi.mocked(uploadAvatar).mockResolvedValue({ url: null, error: "Image must be under 2MB" });
     const { container } = render(

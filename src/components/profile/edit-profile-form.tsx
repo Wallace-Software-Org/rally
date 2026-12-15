@@ -285,10 +285,20 @@ export default function EditProfileForm({
                 <CameraIcon />
               </button>
             </div>
-            {uploading && (
-              <p className="text-xs text-brand-muted">Uploading...</p>
-            )}
-            {uploadError && <p className="field-error">{uploadError}</p>}
+            {/* Always mounted and one line tall, so the form below never
+                shifts when an upload starts or ends. leading-5 keeps the
+                uploading text and the 14px error on the same line height. */}
+            <p
+              data-testid="avatar-status"
+              aria-live="polite"
+              className="min-h-5 text-xs leading-5"
+            >
+              {uploading ? (
+                <span className="text-brand-muted">Uploading...</span>
+              ) : uploadError ? (
+                <span className="field-error">{uploadError}</span>
+              ) : null}
+            </p>
             <input
               ref={fileInputRef}
               type="file"
