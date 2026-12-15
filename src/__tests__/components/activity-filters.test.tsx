@@ -200,6 +200,41 @@ describe("FilterPanel edge awareness", () => {
   });
 });
 
+describe("FilterPanel layering", () => {
+  it("portals the panel to body above sticky page chrome", () => {
+    const { container } = render(
+      <div style={{ position: "absolute", zIndex: 10 }}>
+        <ShowPicker value="all" onChange={vi.fn()} />
+      </div>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    const panel = screen.getByRole("button", { name: "Hosting" }).parentElement!;
+    // Out of the z-10 wrapper's stacking context, straight on body, at z-50.
+    expect(container.contains(panel)).toBe(false);
+    expect(panel.parentElement).toBe(document.body);
+    expect(panel).toHaveClass("z-50");
+  });
+
+  it("keeps the dropdown open on clicks inside the portaled panel", () => {
+    const onChange = vi.fn();
+    render(<ShowPicker value="all" onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    const hosting = screen.getByRole("button", { name: "Hosting" });
+    fireEvent.mouseDown(hosting);
+    // Still mounted after the mousedown: the outside-click handler saw it as inside.
+    expect(screen.getByRole("button", { name: "Hosting" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hosting" }));
+    expect(onChange).toHaveBeenCalledWith("hosting");
+  });
+
+  it("closes on a click outside both the trigger and the panel", () => {
+    render(<ShowPicker value="all" onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("button", { name: "Hosting" })).toBeNull();
+  });
+});
+
 describe("DistancePickerPill", () => {
   const base = {
     value: 100 as const,

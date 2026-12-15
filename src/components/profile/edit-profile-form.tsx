@@ -45,6 +45,11 @@ function initials(name: string | null): string {
 const inputCls =
   "field-base px-4 py-3 text-base xl:text-sm text-brand-text";
 
+// Upper bound on one avatar upload (resize excluded) before the form gives up
+// waiting and clears "Uploading...".
+export const AVATAR_UPLOAD_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_ERROR = "avatar-upload-timeout";
+
 export default function EditProfileForm({
   profile,
   profileUrlPrefix,
@@ -170,18 +175,36 @@ export default function EditProfileForm({
 
     setUploadError(null);
     setUploading(true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const resized = await resizeImageForUpload(file);
-      const { url, error } = await uploadAvatar(resized);
+      // Backstop for an action call that never settles, so the spinner can't
+      // hang. A normal upload finishes in a few seconds.
+      const timedOut = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(UPLOAD_TIMEOUT_ERROR)),
+          AVATAR_UPLOAD_TIMEOUT_MS,
+        );
+      });
+      const { url, error } = await Promise.race([
+        uploadAvatar(resized),
+        timedOut,
+      ]);
       if (error) {
         setUploadError(error);
       } else if (url) {
+        // Each upload has its own URL, so the preview shows the new photo.
         setPreviewUrl(url);
       }
     } catch (err) {
       console.error(err);
-      setUploadError("Could not upload that image. Try another one.");
+      setUploadError(
+        err instanceof Error && err.message === UPLOAD_TIMEOUT_ERROR
+          ? "Upload is taking too long. Refresh to check whether your photo saved, or try again."
+          : "Could not upload that image. Try another one.",
+      );
     } finally {
+      clearTimeout(timer);
       setUploading(false);
       input.value = "";
     }

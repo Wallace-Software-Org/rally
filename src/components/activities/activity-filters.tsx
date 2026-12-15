@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { SPORTS_LIST } from "@/lib/utils/sport-config";
 import { type DateFilter, DATE_FILTER_OPTIONS } from "@/lib/utils/date-filters";
@@ -128,18 +129,29 @@ const chevron = (open: boolean) => (
 // follow scroll; close on any scroll outside the panel and on resize to avoid a
 // detached, drifting menu. Escape closes and hands focus back to the trigger,
 // the first button inside ref.
+// Marks FilterPanel's portaled root, so useDropdown can treat clicks and
+// scrolls inside it as inside the dropdown even though it lives on body.
+const PANEL_ATTR = "data-dropdown-panel";
+
 export function useDropdown() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    // Only one dropdown is open at a time, so any panel on the page is this one.
+    function isInside(target: EventTarget | null) {
+      if (!(target instanceof Node)) return false;
+      if (ref.current?.contains(target)) return true;
+      const el = target instanceof Element ? target : target.parentElement;
+      return !!el?.closest(`[${PANEL_ATTR}]`);
+    }
     function onOutside(e: MouseEvent) {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+      if (!isInside(e.target)) setOpen(false);
     }
     function onScroll(e: Event) {
       // Ignore scrolling inside the panel itself (e.g. the activities list).
-      if (ref.current?.contains(e.target as Node)) return;
+      if (isInside(e.target)) return;
       setOpen(false);
     }
     function onResize() {
@@ -221,6 +233,11 @@ function FilterPill({
 // bar's horizontal-scroll overflow clip. Anchors inward when the trigger sits
 // past the viewport midpoint so it never runs off the right edge. align="end"
 // always right-aligns it to the trigger (a menu under a corner button).
+// Portaled to document.body: fixed positioning alone does not escape an
+// ancestor stacking context (the profile gear sits in an absolute z-10 wrapper,
+// and the sticky z-10 tab bar painted over its menu). On body, z-50 wins over
+// sticky page chrome everywhere. A hidden anchor stays in place so the panel
+// can still find its trigger (the anchor's previous sibling).
 export function FilterPanel({
   scroll = false,
   minWidth = "min-w-36",
@@ -232,7 +249,7 @@ export function FilterPanel({
   align?: "auto" | "end";
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLSpanElement>(null);
   const [pos, setPos] = useState<{
     top: number;
     left?: number;
@@ -240,7 +257,8 @@ export function FilterPanel({
   } | null>(null);
 
   useLayoutEffect(() => {
-    const trigger = ref.current?.previousElementSibling as HTMLElement | null;
+    const trigger = anchorRef.current
+      ?.previousElementSibling as HTMLElement | null;
     if (!trigger) return;
     const r = trigger.getBoundingClientRect();
     const top = r.bottom + 6;
@@ -251,9 +269,9 @@ export function FilterPanel({
     }
   }, [align]);
 
-  return (
+  const panel = (
     <div
-      ref={ref}
+      {...{ [PANEL_ATTR]: "" }}
       style={{
         position: "fixed",
         top: pos?.top,
@@ -269,6 +287,13 @@ export function FilterPanel({
     >
       {children}
     </div>
+  );
+
+  return (
+    <>
+      <span ref={anchorRef} hidden />
+      {createPortal(panel, document.body)}
+    </>
   );
 }
 

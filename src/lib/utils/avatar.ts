@@ -17,3 +17,13 @@ export function shouldBlurAvatarForViewer(
 ): boolean {
   return viewerUserId === null && !isHostAvatar;
 }
+
+// Storage path for a new avatar upload: unique per upload (timestamped) inside
+// the user's own folder, which the avatars bucket policies require.
+export function avatarPath(
+  userId: string,
+  ext: string,
+  now: number = Date.now(),
+): string {
+  return `${userId}/avatar-${now}.${ext}`;
+}

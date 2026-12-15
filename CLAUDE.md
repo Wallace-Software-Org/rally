@@ -99,7 +99,7 @@ Disabled buttons: hover rules scoped &:hover:not(:disabled), and disabled sets c
 
 - All feed filter pills use the shared primitives: useDropdown, FilterPill, FilterPanel, FilterOption (src/components/activities/activity-filters.tsx). Never build a bespoke dropdown.
 - Pills in order: Activities (multiselect, grouped Your activities / Other activities for logged-in users with sports; flat ungrouped list when logged out or sports empty), Time, Distance, Show (All / Hosting / Attending, single-select, logged-in only, rightmost).
-- FilterPanel uses fixed positioning, edge-aware (flips anchor near the right viewport edge, or always right-aligned with align="end"), closes on outside scroll. useDropdown closes on outside click, scroll, resize, and Escape (focus returns to the trigger). useDropdown and FilterPanel are exported for reuse (the profile settings menu); never build a bespoke dropdown.
+- FilterPanel is portaled to document.body (so z-50 beats sticky page chrome even when the trigger sits inside a z-indexed wrapper, like the profile gear) and uses fixed positioning, edge-aware (flips anchor near the right viewport edge, or always right-aligned with align="end"), closes on outside scroll. useDropdown closes on outside click, scroll, resize, and Escape (focus returns to the trigger). useDropdown and FilterPanel are exported for reuse (the profile settings menu); never build a bespoke dropdown.
 - Hosting = creator_id === userId. Attending = joined and not creator. Mutually exclusive by definition.
 - Filters combine as AND.
 - Distance pill: reads "Distance" when no coords exist, radius value when they do. Geolocation is requested ONLY by the Enable location button inside the panel, never on page load. Works for signed-out users (client state); profile coord writes stay auth-gated.
@@ -138,7 +138,7 @@ Disabled buttons: hover rules scoped &:hover:not(:disabled), and disabled sets c
 - Server components by default. "use client" only when strictly necessary (event handlers, hooks, browser APIs). Isolate "use client" to the small interactive inner component, not whole pages.
 - Server actions for all mutations, in src/lib/actions/
 - Every action starts with requireUser() (src/lib/actions/require-user.ts) returning { supabase, user, error }. Never hand-roll the auth check.
-- Server-side validation mirrors form rules (activity-validation.ts: lengths, max_participants 2-20, future starts_at on create, lat/lng ranges, sport against list; profile: sports against list, length caps; avatar: MIME allowlist + 2MB; location: clamped coords). Never trust client validation alone.
+- Server-side validation mirrors form rules (activity-validation.ts: lengths, max_participants 2-20, future starts_at on create, lat/lng ranges, sport against list; profile: sports against list, length caps; avatar: MIME allowlist + 2MB, extension from the MIME type, a new timestamped path per upload (avatarPath) so the URL changes and no cache serves the old photo; old files are not removed because the avatars bucket has no DELETE policy; location: clamped coords). Never trust client validation alone.
 - Data fetching in server components via async/await, never useEffect
 - Supabase server client (src/lib/supabase/server.ts) in server components/actions; browser client only in client components
 - Use next/navigation, never next/router

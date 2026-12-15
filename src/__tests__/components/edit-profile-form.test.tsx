@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import EditProfileForm from "@/components/profile/edit-profile-form";
-import { updateProfile } from "@/lib/actions/profiles";
+import EditProfileForm, {
+  AVATAR_UPLOAD_TIMEOUT_MS,
+} from "@/components/profile/edit-profile-form";
+import { updateProfile, uploadAvatar } from "@/lib/actions/profiles";
 
 const { pushMock, replaceMock, refreshMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
@@ -18,6 +20,11 @@ vi.mock("@/lib/actions/profiles", () => ({
   checkUsername: vi.fn(async () => ({ available: true })),
   uploadAvatar: vi.fn(),
   updateProfile: vi.fn(),
+}));
+
+// The canvas resize is browser-only; pass the file straight through.
+vi.mock("@/lib/utils/image-resize", () => ({
+  resizeImageForUpload: vi.fn(async (f: File) => f),
 }));
 
 const baseProfile = {
@@ -213,5 +220,88 @@ describe("EditProfileForm save", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Nope")).toBeInTheDocument();
     expect(replaceMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("EditProfileForm avatar upload", () => {
+  const NEW_URL =
+    "https://x.supabase.co/storage/v1/object/public/avatars/u1/avatar-1700000000000.webp";
+
+  beforeEach(() => {
+    vi.mocked(uploadAvatar).mockReset();
+  });
+
+  function pickFile(container: HTMLElement) {
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File(["x"], "me.webp", { type: "image/webp" });
+    fireEvent.change(input, { target: { files: [file] } });
+  }
+
+  function previewSrc(container: HTMLElement) {
+    return container.querySelector("button[aria-label='Change photo'] img")?.getAttribute("src") ?? "";
+  }
+
+  it("clears Uploading and shows the returned URL on success", async () => {
+    let resolve!: (v: { url: string; error: null }) => void;
+    vi.mocked(uploadAvatar).mockReturnValue(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
+    const { container } = render(
+      <EditProfileForm
+        profile={{ ...baseProfile, avatar_url: "https://x.supabase.co/old.webp" }}
+        profileUrlPrefix={PREFIX}
+      />,
+    );
+    pickFile(container);
+    expect(await screen.findByText("Uploading...")).toBeInTheDocument();
+    await waitFor(() => expect(uploadAvatar).toHaveBeenCalled());
+    resolve({ url: NEW_URL, error: null });
+    await waitFor(() => expect(screen.queryByText("Uploading...")).toBeNull());
+    expect(decodeURIComponent(previewSrc(container))).toContain(
+      "avatar-1700000000000.webp",
+    );
+  });
+
+  it("clears Uploading and shows the error when the action fails", async () => {
+    vi.mocked(uploadAvatar).mockResolvedValue({ url: null, error: "Image must be under 2MB" });
+    const { container } = render(
+      <EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />,
+    );
+    pickFile(container);
+    expect(await screen.findByText("Image must be under 2MB")).toBeInTheDocument();
+    expect(screen.queryByText("Uploading...")).toBeNull();
+  });
+
+  it("clears Uploading when the action throws", async () => {
+    vi.mocked(uploadAvatar).mockRejectedValue(new Error("network"));
+    const { container } = render(
+      <EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />,
+    );
+    pickFile(container);
+    expect(
+      await screen.findByText("Could not upload that image. Try another one."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Uploading...")).toBeNull();
+  });
+
+  it("clears Uploading when the action never settles", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(uploadAvatar).mockReturnValue(new Promise(() => {}));
+      const { container } = render(
+        <EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />,
+      );
+      pickFile(container);
+      expect(await screen.findByText("Uploading...")).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(AVATAR_UPLOAD_TIMEOUT_MS + 10);
+      expect(
+        await screen.findByText(/Upload is taking too long/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Uploading...")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

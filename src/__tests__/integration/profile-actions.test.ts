@@ -1,15 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockGetUser, mockFrom, revalidatePath } = vi.hoisted(() => ({
-  mockGetUser: vi.fn(),
-  mockFrom: vi.fn(),
-  revalidatePath: vi.fn(),
-}));
+const { mockGetUser, mockFrom, mockStorageFrom, revalidatePath } = vi.hoisted(
+  () => ({
+    mockGetUser: vi.fn(),
+    mockFrom: vi.fn(),
+    mockStorageFrom: vi.fn(),
+    revalidatePath: vi.fn(),
+  }),
+);
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({
     auth: { getUser: mockGetUser },
     from: mockFrom,
+    storage: { from: mockStorageFrom },
   })),
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
@@ -44,6 +48,47 @@ describe("uploadAvatar validation", () => {
     mockGetUser.mockResolvedValue({ data: { user: null } });
     const res = await uploadAvatar(asFile("image/png", 1000));
     expect(res.error).toBe("Not authenticated");
+  });
+});
+
+describe("uploadAvatar storage path", () => {
+  function wireStorage() {
+    const upload = vi.fn(async () => ({ error: null }));
+    const getPublicUrl = vi.fn((path: string) => ({
+      data: { publicUrl: `https://x.supabase.co/storage/v1/object/public/avatars/${path}` },
+    }));
+    mockStorageFrom.mockReturnValue({ upload, getPublicUrl });
+    const eq = vi.fn(async () => ({ error: null }));
+    const update = vi.fn(() => ({ eq }));
+    mockFrom.mockReturnValue({ update });
+    return { upload, update };
+  }
+
+  it("writes each upload to a new timestamped path and saves that URL", async () => {
+    const { upload, update } = wireStorage();
+    const now = vi.spyOn(Date, "now");
+
+    now.mockReturnValue(1000);
+    const first = await uploadAvatar(asFile("image/webp", 1000));
+    now.mockReturnValue(2000);
+    const second = await uploadAvatar(asFile("image/webp", 1000));
+    now.mockRestore();
+
+    const paths = upload.mock.calls.map((c) => (c as unknown[])[0]);
+    expect(paths).toEqual(["u1/avatar-1000.webp", "u1/avatar-2000.webp"]);
+    // No upsert: a new object each time, so the public URL changes.
+    expect((upload.mock.calls[0] as unknown[])[2]).toEqual({ contentType: "image/webp" });
+    expect(first.url).toContain("u1/avatar-1000.webp");
+    expect(second.url).toContain("u1/avatar-2000.webp");
+    expect(second.url).not.toBe(first.url);
+    expect(update).toHaveBeenLastCalledWith({ avatar_url: second.url });
+  });
+
+  it("takes the extension from the validated MIME type, not the file name", async () => {
+    const { upload } = wireStorage();
+    const file = { type: "image/png", size: 1000, name: "evil.php" } as unknown as File;
+    await uploadAvatar(file);
+    expect((upload.mock.calls[0] as unknown[])[0]).toMatch(/^u1\/avatar-\d+\.png$/);
   });
 });
 

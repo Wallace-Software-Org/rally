@@ -7,8 +7,15 @@ import { isValidSport } from "@/lib/utils/activity-validation";
 import { normalizeSportKeys } from "@/lib/utils/sport-config";
 import { isValidCity, normalizeCity } from "@/lib/utils/profile-validation";
 import { requireUser } from "@/lib/actions/require-user";
+import { avatarPath } from "@/lib/utils/avatar";
 
-const ALLOWED_AVATAR_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+// Allowed avatar MIME types and the file extension each is stored under. The
+// extension comes from the validated type, never from the client file name.
+const AVATAR_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const FULL_NAME_MAX = 80;
 const BIO_MAX = 300;
@@ -35,19 +42,24 @@ export async function uploadAvatar(
   const { supabase, user, error: authError } = await requireUser();
   if (authError) return { url: null, error: authError };
 
-  if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
+  const ext = AVATAR_EXT[file.type];
+  if (!ext) {
     return { url: null, error: "Use a JPEG, PNG, or WebP image" };
   }
   if (file.size > AVATAR_MAX_BYTES) {
     return { url: null, error: "Image must be under 2MB" };
   }
 
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-  const path = `${user.id}/avatar.${ext}`;
+  // A new path per upload, so the public URL changes with the photo. With one
+  // fixed path the URL never changed, and the browser, the Supabase CDN, and
+  // the Next image optimizer kept serving the old photo after a successful
+  // upload. Previous files are not removed: the avatars bucket has no DELETE
+  // policy, so a remove() from this client silently deletes nothing.
+  const path = avatarPath(user.id, ext);
 
   const { error: uploadError } = await supabase.storage
     .from("avatars")
-    .upload(path, file, { upsert: true, contentType: file.type });
+    .upload(path, file, { contentType: file.type });
 
   if (uploadError) return { url: null, error: uploadError.message };
 
