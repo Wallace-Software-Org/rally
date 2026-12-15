@@ -17,6 +17,7 @@ import { SPORTS_LIST, getSportLabel } from "@/lib/utils/sport-config";
 import ProfileLinkField from "@/components/profile/profile-link-field";
 import Toggle from "@/components/ui/toggle";
 import { CameraIcon, InstagramIcon } from "@/components/ui/icons";
+import { COPY_FEEDBACK_MS } from "@/lib/brand";
 import type { UsernameStatus } from "@/types";
 
 const ACTIVITY_ITEMS = SPORTS_LIST.filter((s) => s !== "All");
@@ -49,6 +50,12 @@ const inputCls =
 // waiting and clears "Uploading...".
 export const AVATAR_UPLOAD_TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_ERROR = "avatar-upload-timeout";
+
+function sameSet(a: string[], b: string[]): boolean {
+  const setA = new Set(a);
+  const setB = new Set(b);
+  return setA.size === setB.size && [...setA].every((x) => setB.has(x));
+}
 
 export default function EditProfileForm({
   profile,
@@ -147,6 +154,16 @@ export default function EditProfileForm({
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // "Photo updated" confirmation in the avatar status slot, cleared after
+  // COPY_FEEDBACK_MS, when another upload starts, or on unmount.
+  const [photoSaved, setPhotoSaved] = useState(false);
+  const photoSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (photoSavedTimerRef.current) clearTimeout(photoSavedTimerRef.current);
+    },
+    [],
+  );
   const [saveError, setSaveError] = useState<string | null>(null);
   const [signOutConfirm, setSignOutConfirm] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -173,6 +190,8 @@ export default function EditProfileForm({
     const file = input.files?.[0];
     if (!file) return;
 
+    if (photoSavedTimerRef.current) clearTimeout(photoSavedTimerRef.current);
+    setPhotoSaved(false);
     setUploadError(null);
     setUploading(true);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -195,6 +214,11 @@ export default function EditProfileForm({
       } else if (url) {
         // Each upload has its own URL, so the preview shows the new photo.
         setPreviewUrl(url);
+        setPhotoSaved(true);
+        photoSavedTimerRef.current = setTimeout(
+          () => setPhotoSaved(false),
+          COPY_FEEDBACK_MS,
+        );
       }
     } catch (err) {
       console.error(err);
@@ -210,7 +234,20 @@ export default function EditProfileForm({
     }
   }
 
-  const canSave = usernameStatus === "available";
+  // Save stays off until a field differs from what the form loaded with, so
+  // reverting an edit turns it back off. The avatar saves on its own and is
+  // not part of this.
+  const isDirty =
+    fullName.trim() !== (profile.full_name ?? "").trim() ||
+    username.trim() !== initialUsername.trim() ||
+    city.trim() !== (profile.city ?? "").trim() ||
+    bio.trim() !== (profile.bio ?? "").trim() ||
+    instagramHandle.trim() !==
+      (profile.instagram_handle ?? "").replace(/^@/, "").trim() ||
+    !sameSet(sports, profile.sports ?? []) ||
+    notificationEmails !== profile.notification_emails;
+
+  const canSave = isDirty && usernameStatus === "available";
 
   async function handleSave() {
     if (submitting || !canSave) return;
@@ -297,6 +334,8 @@ export default function EditProfileForm({
                 <span className="text-brand-muted">Uploading...</span>
               ) : uploadError ? (
                 <span className="field-error">{uploadError}</span>
+              ) : photoSaved ? (
+                <span className="text-brand-muted">Photo updated</span>
               ) : null}
             </p>
             <input
@@ -456,7 +495,7 @@ export default function EditProfileForm({
           <button
             onClick={handleSave}
             disabled={submitting || !canSave}
-            className="w-full rounded-xl bg-brand-teal text-white text-sm font-semibold py-3.5 hover:bg-brand-teal-hover active:bg-brand-teal-active transition-colors duration-200 disabled:opacity-40"
+            className="w-full rounded-xl bg-brand-teal text-white text-sm font-semibold py-3.5 enabled:hover:bg-brand-teal-hover enabled:active:bg-brand-teal-active transition-colors duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {submitting ? "Saving..." : "Save changes"}
           </button>

@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import EditProfileForm, {
   AVATAR_UPLOAD_TIMEOUT_MS,
 } from "@/components/profile/edit-profile-form";
 import { updateProfile, uploadAvatar } from "@/lib/actions/profiles";
+import { COPY_FEEDBACK_MS } from "@/lib/brand";
 
 const { pushMock, replaceMock, refreshMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
@@ -197,6 +198,14 @@ describe("EditProfileForm Instagram copy", () => {
   });
 });
 
+function editCity(value: string) {
+  fireEvent.change(screen.getByLabelText(/City/), { target: { value } });
+}
+
+function saveButton() {
+  return screen.getByRole("button", { name: "Save changes" });
+}
+
 describe("EditProfileForm save", () => {
   beforeEach(() => {
     replaceMock.mockClear();
@@ -207,6 +216,7 @@ describe("EditProfileForm save", () => {
   it("replaces history with the profile and the updated flag on success", async () => {
     vi.mocked(updateProfile).mockResolvedValue({ error: null } as never);
     render(<EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />);
+    editCity("Phoenix");
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
       expect(replaceMock).toHaveBeenCalledWith("/profile/wallace?updated=1"),
@@ -217,9 +227,64 @@ describe("EditProfileForm save", () => {
   it("stays on the form with no redirect when the save fails", async () => {
     vi.mocked(updateProfile).mockResolvedValue({ error: "Nope" } as never);
     render(<EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />);
+    editCity("Phoenix");
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Nope")).toBeInTheDocument();
     expect(replaceMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("EditProfileForm Save enabled only when changed", () => {
+  it("is disabled on load", () => {
+    render(<EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />);
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("enables after editing a field and disables again after reverting", () => {
+    render(
+      <EditProfileForm
+        profile={{ ...baseProfile, city: "Phoenix" }}
+        profileUrlPrefix={PREFIX}
+      />,
+    );
+    editCity("Tempe");
+    expect(saveButton()).toBeEnabled();
+    editCity("Phoenix");
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("treats whitespace-only edits as no change", () => {
+    render(
+      <EditProfileForm
+        profile={{ ...baseProfile, city: "Phoenix" }}
+        profileUrlPrefix={PREFIX}
+      />,
+    );
+    editCity("Phoenix  ");
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("enables after toggling email notifications and disables after toggling back", () => {
+    render(<EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />);
+    const toggle = screen.getByRole("switch");
+    fireEvent.click(toggle);
+    expect(saveButton()).toBeEnabled();
+    fireEvent.click(toggle);
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("does not count a sports reorder as a change", () => {
+    render(
+      <EditProfileForm
+        profile={{ ...baseProfile, sports: ["running", "hiking"] }}
+        profileUrlPrefix={PREFIX}
+      />,
+    );
+    // Deselect then reselect Running: same set, now ordered hiking, running.
+    fireEvent.click(screen.getByRole("button", { name: "Running" }));
+    expect(saveButton()).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Running" }));
+    expect(saveButton()).toBeDisabled();
   });
 });
 
@@ -288,8 +353,34 @@ describe("EditProfileForm avatar upload", () => {
 
     await waitFor(() => expect(uploadAvatar).toHaveBeenCalled());
     resolve({ url: NEW_URL, error: null });
-    await waitFor(() => expect(screen.getByTestId("avatar-status")).toBeEmptyDOMElement());
+    // After success the slot moves on to the confirmation (it clears after
+    // COPY_FEEDBACK_MS, covered below), still the same node.
+    await waitFor(() =>
+      expect(screen.getByTestId("avatar-status")).toHaveTextContent("Photo updated"),
+    );
     expect(screen.getByTestId("avatar-status")).toBe(before);
+  });
+
+  it("leaves Save disabled after an upload alone and shows Photo updated, then clears", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(uploadAvatar).mockResolvedValue({ url: NEW_URL, error: null });
+      const { container } = render(
+        <EditProfileForm profile={baseProfile} profileUrlPrefix={PREFIX} />,
+      );
+      pickFile(container);
+      await waitFor(() =>
+        expect(screen.getByTestId("avatar-status")).toHaveTextContent("Photo updated"),
+      );
+      expect(saveButton()).toBeDisabled();
+      await act(async () => {
+        vi.advanceTimersByTime(COPY_FEEDBACK_MS);
+      });
+      expect(screen.getByTestId("avatar-status")).toBeEmptyDOMElement();
+      expect(saveButton()).toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("clears Uploading and shows the error when the action fails", async () => {
