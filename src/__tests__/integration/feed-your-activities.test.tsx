@@ -47,7 +47,7 @@ const before = (a: Element, b: Element) =>
 
 describe("feed Your activities with an onboarding-saved profile", () => {
   it("passes canonical lowercase keys to the feed", async () => {
-    expect(await feedUserActivities(["Running", "Hiking", "Yoga", "running"])).toEqual([
+    expect(await feedUserActivities(["Running", "Hiking", "Camping", "running"])).toEqual([
       "running",
       "hiking",
     ]);

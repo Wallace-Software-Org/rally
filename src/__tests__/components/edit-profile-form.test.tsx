@@ -129,7 +129,7 @@ describe("EditProfileForm Your activities", () => {
     ).toHaveClass("text-xs", "text-brand-muted");
     // No click needed: every chip is already rendered.
     const group = screen.getByRole("group", { name: "Your activities" });
-    expect(group.querySelectorAll("button[aria-pressed]")).toHaveLength(9);
+    expect(group.querySelectorAll("button[aria-pressed]")).toHaveLength(12);
   });
 
   it("has no collapsible toggle and no summary tags", () => {

@@ -4,8 +4,8 @@ import ActivityPill from "@/components/ui/activity-pill";
 
 describe("ActivityPill", () => {
   it("renders a listed activity as a teal pill", () => {
-    render(<ActivityPill sport="camping" />);
-    const pill = screen.getByText("Camping");
+    render(<ActivityPill sport="climbing" />);
+    const pill = screen.getByText("Climbing");
     expect(pill).toHaveClass("tag-teal");
     expect(pill).not.toHaveClass("tag-neutral");
   });

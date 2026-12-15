@@ -60,9 +60,18 @@ describe("createProfile activities", () => {
   });
 
   it("rejects activities not in the list after normalizing, without writing", async () => {
-    const res = await createProfile({ ...base, sports: ["Running", "Yoga"] });
+    const res = await createProfile({ ...base, sports: ["Running", "Camping"] });
     expect(res.error).toBe("Choose activities from the list");
     expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("accepts the newly listed activities", async () => {
+    const res = await createProfile({
+      ...base,
+      sports: ["Padel", "Yoga", "Pilates", "Climbing"],
+    });
+    expect(res.error).toBeUndefined();
+    expect(saved()).toMatchObject({ sports: ["padel", "yoga", "pilates", "climbing"] });
   });
 });
 

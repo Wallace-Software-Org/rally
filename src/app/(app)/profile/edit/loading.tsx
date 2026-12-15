@@ -49,13 +49,13 @@ export default function Loading() {
             <Helper width="w-32" delayIndex={2} />
           </div>
 
-          {/* Your activities: heading (text-base), helper, then the 3x3 chip
+          {/* Your activities: heading (text-base), helper, then the 3x4 chip
               grid (pt-1.5, chips py-3 + text-sm + border = 46px, gap-2) */}
           <div className="flex flex-col gap-1.5">
             <SkeletonLine line="h-6" bar="h-4 w-28" delayIndex={3} />
             <Helper width="w-64" delayIndex={3} />
             <div className="grid grid-cols-3 gap-2 pt-1.5">
-              {Array.from({ length: 9 }, (_, i) => (
+              {Array.from({ length: 12 }, (_, i) => (
                 <Skeleton
                   key={i}
                   className="h-[46px] rounded-xl"

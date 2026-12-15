@@ -16,19 +16,21 @@ const ACTIVITIES = [
   "Running",
   "Hiking",
   "Walking",
-  "Cycling",
   "Pickleball",
   "Tennis",
+  "Padel",
+  "Yoga",
+  "Pilates",
+  "Climbing",
+  "Cycling",
   "Golf",
-  "Camping",
   "Paddleboard",
 ];
 
 const REMOVED = [
   "boxing",
   "gym",
-  "yoga",
-  "pilates",
+  "camping",
   "swimming",
   "soccer",
   "basketball",
@@ -36,7 +38,7 @@ const REMOVED = [
 ];
 
 describe("SPORTS_LIST", () => {
-  it("is All followed by the nine activities, in order", () => {
+  it("is All followed by the twelve activities, in order", () => {
     expect(SPORTS_LIST).toEqual(["All", ...ACTIVITIES]);
   });
 
@@ -59,7 +61,8 @@ describe("unlisted activity fallback", () => {
 
   it("is case and whitespace insensitive", () => {
     expect(toKnownSport(" Boxing ")).toBe("other");
-    expect(toKnownSport("Camping")).toBe("camping");
+    expect(toKnownSport(" Camping ")).toBe("other");
+    expect(toKnownSport("Pilates")).toBe("pilates");
   });
 
   it("keeps listed activities as themselves", () => {
@@ -77,11 +80,14 @@ describe("share card invite phrases", () => {
     ["running", "Let's go running!"],
     ["hiking", "Let's go hiking!"],
     ["walking", "Let's go for a walk!"],
-    ["cycling", "Let's go cycling!"],
     ["pickleball", "Let's go play pickleball!"],
     ["tennis", "Let's go play tennis!"],
+    ["padel", "Let's go play padel!"],
+    ["yoga", "Let's do yoga!"],
+    ["pilates", "Let's do Pilates!"],
+    ["climbing", "Let's go climbing!"],
+    ["cycling", "Let's go cycling!"],
     ["golf", "Let's go play golf!"],
-    ["camping", "Let's go camping!"],
     ["paddleboard", "Let's go paddleboarding!"],
   ])("%s reads %s", (key, phrase) => {
     expect(getInvitePhrase(key)).toBe(phrase);
@@ -94,17 +100,17 @@ describe("share card invite phrases", () => {
 
 describe("canonical activity keys", () => {
   it("normalizeSportKeys lowercases, trims, and dedupes, keeping order", () => {
-    expect(normalizeSportKeys(["Running", " HIKING ", "running", "Yoga"])).toEqual([
+    expect(normalizeSportKeys(["Running", " HIKING ", "running", "Boxing"])).toEqual([
       "running",
       "hiking",
-      "yoga",
+      "boxing",
     ]);
   });
 
   it("profileSportKeys returns canonical keys and drops unlisted entries", () => {
     expect(
-      profileSportKeys(["Running", "Boxing", "Yoga", "Other", "camping", "RUNNING"]),
-    ).toEqual(["running", "camping"]);
+      profileSportKeys(["Running", "Boxing", "camping", "Other", "Yoga", "RUNNING"]),
+    ).toEqual(["running", "yoga"]);
     expect(profileSportKeys([])).toEqual([]);
     expect(isKnownSport("Gym")).toBe(false);
   });

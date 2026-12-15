@@ -36,24 +36,24 @@ describe("ActivityForm activity picker", () => {
     render(
       <ActivityForm
         mode="edit"
-        initialData={{ ...base, sport: "camping" }}
+        initialData={{ ...base, sport: "climbing" }}
         onSubmit={vi.fn()}
       />,
     );
     // The custom Select shows the chosen label (or the placeholder) as its
     // button text.
-    expect(screen.getByRole("button", { name: /Camping/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Climbing/ })).toBeInTheDocument();
     expect(screen.queryByText("Select an activity")).toBeNull();
   });
 
-  it.each(["other", "yoga"])(
+  it.each(["other", "camping"])(
     "leaves a stored %s unselected, since Other is not an option",
     (sport) => {
       render(
         <ActivityForm mode="edit" initialData={{ ...base, sport }} onSubmit={vi.fn()} />,
       );
       expect(screen.getByText("Select an activity")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^(Other|Yoga)$/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^(Other|Camping)$/ })).toBeNull();
     },
   );
 });

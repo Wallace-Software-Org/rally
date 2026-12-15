@@ -9,14 +9,19 @@
 // activities render teal (tag-teal).
 export const SPORTS_LIST = [
   "All",
+  // Grouped in threes on purpose: the 3-column pickers (Edit profile,
+  // onboarding) read as four related rows.
   "Running",
   "Hiking",
   "Walking",
-  "Cycling",
   "Pickleball",
   "Tennis",
+  "Padel",
+  "Yoga",
+  "Pilates",
+  "Climbing",
+  "Cycling",
   "Golf",
-  "Camping",
   "Paddleboard",
 ];
 

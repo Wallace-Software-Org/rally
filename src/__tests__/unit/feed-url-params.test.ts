@@ -43,9 +43,9 @@ describe("parseFeedParams — activities", () => {
   });
 
   it("silently drops unknown slugs", () => {
-    // yoga was removed from the list, so an old link drops it like any
+    // camping was removed from the list, so an old link drops it like any
     // unknown slug.
-    expect(parse("activities=running,quidditch,yoga,tennis").sports).toEqual([
+    expect(parse("activities=running,quidditch,camping,tennis").sports).toEqual([
       "Running",
       "Tennis",
     ]);

@@ -148,11 +148,20 @@ describe("updateProfile validation", () => {
     expect(rows[0].sports).toEqual(["running", "hiking"]);
   });
 
-  it("accepts Camping", async () => {
+  it("accepts the newly listed activities", async () => {
     const rows = stubWrite();
-    const res = await updateProfile({ ...base, sports: ["hiking", "camping"] });
+    const res = await updateProfile({
+      ...base,
+      sports: ["Padel", "yoga", "Pilates", "climbing"],
+    });
     expect(res.error).toBeNull();
-    expect(rows[0].sports).toEqual(["hiking", "camping"]);
+    expect(rows[0].sports).toEqual(["padel", "yoga", "pilates", "climbing"]);
+  });
+
+  it("rejects camping, which was removed from the list", async () => {
+    stubWrite();
+    const res = await updateProfile({ ...base, sports: ["hiking", "camping"] });
+    expect(res.error).toBe("Choose activities from the list");
   });
 
   it("rejects an over-long bio", async () => {

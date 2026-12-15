@@ -395,6 +395,24 @@ describe("updateActivity validation", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("rejects camping, which was removed from the list", async () => {
+    const update = vi.fn();
+    mockFrom.mockReturnValue({ update });
+    const res = await updateActivity("a1", validActivity({ sport: "camping" }));
+    expect(res.error).toBe("Choose a valid activity");
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it.each(["padel", "yoga", "pilates", "climbing"])("accepts %s", async (sport) => {
+    const update = vi.fn(() => ({
+      eq: () => ({ eq: () => Promise.resolve({ error: null }) }),
+    }));
+    mockFrom.mockReturnValue({ update });
+    const res = await updateActivity("a1", validActivity({ sport }));
+    expect(res.error).toBeNull();
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ sport }));
+  });
+
   it("allows a past start time on edit (requireFuture is false)", async () => {
     const update = vi.fn(() => ({
       eq: () => ({ eq: () => Promise.resolve({ error: null }) }),
