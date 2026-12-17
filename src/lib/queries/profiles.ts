@@ -9,6 +9,10 @@ import type {
 } from "@/types";
 import type { Database } from "@/types/supabase";
 import { toVisibility } from "@/lib/utils/visibility";
+import {
+  countAttendedActivities,
+  countHostedActivities,
+} from "@/lib/queries/activity-counts";
 import { profileSportKeys } from "@/lib/utils/sport-config";
 import { toBaseUsername, withUsernameSuffix } from "@/lib/utils/username";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -212,20 +216,16 @@ export async function getProfileByUsername(
 
   const isOwnerView = viewerId != null && viewerId === profile.id;
 
+  const now = Date.now();
   const [
-    { count: hostedCount },
-    { count: attendedCount },
+    hostedCount,
+    attendedCount,
     { data: hosting },
     { data: participantRows },
   ] = await Promise.all([
-    supabase
-      .from("activities")
-      .select("id", { count: "exact", head: true })
-      .eq("creator_id", profile.id),
-    supabase
-      .from("participants")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", profile.id),
+    // Only past, non-cancelled activities count (see activity-counts).
+    countHostedActivities(supabase, profile.id, now),
+    countAttendedActivities(supabase, profile.id, now),
     // Hosting is a management surface: include past and cancelled activities,
     // plus the participant data the management cards render.
     supabase
@@ -280,8 +280,8 @@ export async function getProfileByUsername(
   return {
     ...profile,
     sports: profileSportKeys(profile.sports ?? []),
-    hosted_count: hostedCount ?? 0,
-    attended_count: attendedCount ?? 0,
+    hosted_count: hostedCount,
+    attended_count: attendedCount,
     going,
     hosting: normalizeHosting(hosting),
   };

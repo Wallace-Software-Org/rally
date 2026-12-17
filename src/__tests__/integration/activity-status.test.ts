@@ -771,7 +771,14 @@ describe("getActivityById (RLS-era call shape)", () => {
         };
       }
       if (table === "activities") {
-        return { select: () => ({ eq: () => Promise.resolve({ count: hostedCount }) }) };
+        // countHostedActivities: creator, not cancelled, ended.
+        return {
+          select: () => ({
+            eq: () => ({
+              neq: () => ({ or: () => Promise.resolve({ count: hostedCount }) }),
+            }),
+          }),
+        };
       }
       throw new Error(`unexpected table ${table}`);
     });

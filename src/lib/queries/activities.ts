@@ -9,6 +9,7 @@ import type {
 import type { Database } from "@/types/supabase";
 import { toVisibility } from "@/lib/utils/visibility";
 import { notEndedFilter } from "@/lib/utils/activity-lifecycle";
+import { countHostedActivities } from "@/lib/queries/activity-counts";
 
 type ActivityRow = Database["public"]["Tables"]["activities"]["Row"];
 type ParticipantRow = Database["public"]["Tables"]["participants"]["Row"];
@@ -271,22 +272,21 @@ export async function getActivityById(
   // row as not found.
   if (!data.creator_id) return null;
 
-  // hosted_count now reflects what this specific viewer is allowed to see
+  // hosted_count uses the same definition as the profile header (past,
+  // non-cancelled; see activity-counts), so the pill and the profile agree.
+  // It also reflects what this specific viewer is allowed to see
   // under the activities policy, not the host's true total: a viewer who is
   // neither the host nor a participant on the host's OTHER private
   // activities no longer sees those counted. Deliberate side effect of
   // closing the visibility gap, not a bug — a public tally that included
   // hidden private activities would itself leak their existence.
-  const [{ data: host }, { count: hostedCount }] = await Promise.all([
+  const [{ data: host }, hostedCount] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, full_name, avatar_url, instagram_handle, username")
       .eq("id", data.creator_id)
       .single(),
-    supabase
-      .from("activities")
-      .select("id", { count: "exact", head: true })
-      .eq("creator_id", data.creator_id),
+    countHostedActivities(supabase, data.creator_id),
   ]);
 
   if (!host) return null;
@@ -303,6 +303,6 @@ export async function getActivityById(
       profiles: profileById.get(p.user_id) ?? null,
     })),
     host,
-    hosted_count: hostedCount ?? 0,
+    hosted_count: hostedCount,
   };
 }

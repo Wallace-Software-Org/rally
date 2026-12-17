@@ -80,3 +80,13 @@ export function notEndedFilter(now: number | Date): string {
   const nullEndCutoff = new Date(t - DEFAULT_ACTIVITY_DURATION_MS).toISOString();
   return `ends_at.gt.${nowIso},and(ends_at.is.null,starts_at.gt.${nullEndCutoff})`;
 }
+
+// PostgREST filter for "has ended" at `now`, the exact complement of
+// notEndedFilter: ends_at at or before now, or a null ends_at whose start + 1
+// hour is at or before now. Used by the Hosted / Attended counts.
+export function endedFilter(now: number | Date): string {
+  const t = toMs(now);
+  const nowIso = new Date(t).toISOString();
+  const nullEndCutoff = new Date(t - DEFAULT_ACTIVITY_DURATION_MS).toISOString();
+  return `ends_at.lte.${nowIso},and(ends_at.is.null,starts_at.lte.${nullEndCutoff})`;
+}
