@@ -242,15 +242,15 @@ export default function AttendingManager({
   if (upcoming.length === 0 && past.length === 0) {
     return isOwner ? (
       <EmptyState
-        heading="You have not joined an activity yet."
+        heading="No plans yet"
         action={
           <Link href="/" className="link-action text-sm">
-            Find one
+            Find something to join
           </Link>
         }
       />
     ) : (
-      <EmptyState heading="Nothing posted yet." />
+      <EmptyState heading="No plans yet" />
     );
   }
 

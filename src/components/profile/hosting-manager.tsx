@@ -310,7 +310,7 @@ export default function HostingManager({
   if (upcoming.length === 0 && past.length === 0) {
     return isOwner ? (
       <EmptyState
-        heading="You haven't posted an activity yet."
+        heading="Nothing hosted yet"
         action={
           <Link href="/activity/new" className="link-action text-sm">
             Post your first one
@@ -318,7 +318,7 @@ export default function HostingManager({
         }
       />
     ) : (
-      <EmptyState heading="Nothing posted yet." />
+      <EmptyState heading="Nothing hosted yet" />
     );
   }
 

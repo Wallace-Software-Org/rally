@@ -119,17 +119,17 @@ describe("AttendingManager card", () => {
 
   it("shows the empty state for the owner with no attended activities", () => {
     render(<AttendingManager activities={[]} isOwner />);
-    expect(
-      screen.getByText("You have not joined an activity yet."),
-    ).toBeInTheDocument();
-    const link = screen.getByText("Find one");
+    expect(screen.getByText("No plans yet")).toBeInTheDocument();
+    const link = screen.getByText("Find something to join");
     expect(link).toBeInTheDocument();
     expect(link.closest("a")).toHaveAttribute("href", "/");
   });
 
-  it("shows the generic visitor empty state with no action", () => {
+  it("shows the visitor empty state with no action", () => {
     render(<AttendingManager activities={[]} isOwner={false} />);
-    expect(screen.getByText("Nothing posted yet.")).toBeInTheDocument();
-    expect(screen.queryByText("Find one")).not.toBeInTheDocument();
+    // Attending is about plans, not posts.
+    expect(screen.getByText("No plans yet")).toBeInTheDocument();
+    expect(screen.queryByText(/posted/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Find something to join")).not.toBeInTheDocument();
   });
 });

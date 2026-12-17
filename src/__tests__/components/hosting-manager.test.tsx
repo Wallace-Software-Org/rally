@@ -140,19 +140,17 @@ describe("HostingManager action row", () => {
 describe("HostingManager empty state", () => {
   it("shows the owner empty state with a link to post one", () => {
     render(<HostingManager activities={[]} isOwner hostId="host-1" />);
-    expect(
-      screen.getByText("You haven't posted an activity yet."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Nothing hosted yet")).toBeInTheDocument();
     const link = screen.getByText("Post your first one");
     expect(link).toBeInTheDocument();
     expect(link.closest("a")).toHaveAttribute("href", "/activity/new");
   });
 
-  it("shows the generic visitor empty state with no action", () => {
+  it("shows the visitor empty state with no action", () => {
     render(
       <HostingManager activities={[]} isOwner={false} hostId="host-1" />,
     );
-    expect(screen.getByText("Nothing posted yet.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing hosted yet")).toBeInTheDocument();
     expect(screen.queryByText("Post your first one")).not.toBeInTheDocument();
   });
 });
