@@ -13,9 +13,10 @@ import {
   longDayLabel,
 } from "@/lib/utils/calendar";
 
-// Minimal activity factory. starts_at strings are timezone-naive (no Z), so
-// `new Date()` parses them as viewer-local wall-clock — the same frame the
-// helpers bucket in — which keeps these assertions deterministic across CI TZs.
+// Minimal activity factory. Activities bucket by their Phoenix day
+// (activityDayKey, ACTIVITY_TIME_ZONE), so every starts_at here is an explicit
+// Phoenix instant (-07:00, no DST). A zone-naive string would be read in the
+// machine's zone and shift days under UTC (CI) or anywhere else.
 function act(id: string, startsAt: string): ActivityWithParticipants {
   return {
     id,
@@ -38,8 +39,8 @@ describe("localDayKey (viewer-local)", () => {
 describe("groupActivitiesByDay", () => {
   it("buckets across a local midnight boundary into separate days", () => {
     const grouped = groupActivitiesByDay([
-      act("late", "2026-07-15T23:30:00"),
-      act("early", "2026-07-16T00:15:00"),
+      act("late", "2026-07-15T23:30:00-07:00"),
+      act("early", "2026-07-16T00:15:00-07:00"),
     ]);
 
     expect([...grouped.keys()].sort()).toEqual(["2026-07-15", "2026-07-16"]);
@@ -49,8 +50,8 @@ describe("groupActivitiesByDay", () => {
 
   it("buckets across a month boundary", () => {
     const grouped = groupActivitiesByDay([
-      act("jul", "2026-07-31T20:00:00"),
-      act("aug", "2026-08-01T09:00:00"),
+      act("jul", "2026-07-31T20:00:00-07:00"),
+      act("aug", "2026-08-01T09:00:00-07:00"),
     ]);
 
     expect(grouped.has("2026-07-31")).toBe(true);
@@ -59,9 +60,9 @@ describe("groupActivitiesByDay", () => {
 
   it("orders activities within a day earliest first", () => {
     const grouped = groupActivitiesByDay([
-      act("noon", "2026-07-15T12:00:00"),
-      act("morning", "2026-07-15T08:00:00"),
-      act("evening", "2026-07-15T18:30:00"),
+      act("noon", "2026-07-15T12:00:00-07:00"),
+      act("morning", "2026-07-15T08:00:00-07:00"),
+      act("evening", "2026-07-15T18:30:00-07:00"),
     ]);
 
     expect(grouped.get("2026-07-15")!.map((a) => a.id)).toEqual([
@@ -73,7 +74,7 @@ describe("groupActivitiesByDay", () => {
 
   it("skips activities without a start time", () => {
     const grouped = groupActivitiesByDay([
-      act("ok", "2026-07-15T12:00:00"),
+      act("ok", "2026-07-15T12:00:00-07:00"),
       { id: "none", starts_at: null } as unknown as ActivityWithParticipants,
     ]);
 
@@ -102,10 +103,10 @@ describe("buildMonthGrid", () => {
 
 describe("agendaForMonth", () => {
   const grouped = groupActivitiesByDay([
-    act("past", "2026-07-05T10:00:00"),
-    act("today", "2026-07-10T10:00:00"),
-    act("later", "2026-07-22T10:00:00"),
-    act("nextmonth", "2026-08-02T10:00:00"),
+    act("past", "2026-07-05T10:00:00-07:00"),
+    act("today", "2026-07-10T10:00:00-07:00"),
+    act("later", "2026-07-22T10:00:00-07:00"),
+    act("nextmonth", "2026-08-02T10:00:00-07:00"),
   ]);
 
   it("keeps only this month's days from today forward, chronological", () => {
@@ -159,8 +160,8 @@ describe("keyToDate", () => {
 
 describe("nextDayWithActivities", () => {
   const grouped = groupActivitiesByDay([
-    act("a", "2026-08-16T09:00:00"),
-    act("b", "2026-08-20T18:00:00"),
+    act("a", "2026-08-16T09:00:00-07:00"),
+    act("b", "2026-08-20T18:00:00-07:00"),
   ]);
 
   it("returns the earliest activity day strictly after the given key", () => {

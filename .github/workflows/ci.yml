@@ -33,3 +33,8 @@ jobs:
 
       - name: Tests
         run: npm run test:ci
+        # Runners default to UTC; stated so CI and local runs are explicit
+        # about the zone. Date tests must pass in any zone (they use explicit
+        # instants), and are checked under UTC and America/Phoenix.
+        env:
+          TZ: UTC
