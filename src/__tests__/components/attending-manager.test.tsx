@@ -51,6 +51,7 @@ function attended(over: Partial<AttendedActivity>): AttendedActivity {
     location_name: "Papago Park",
     skill_level: "Beginner",
     starts_at: FUTURE,
+    ends_at: null,
     max_participants: 6,
     visibility: "public",
     status: "open",

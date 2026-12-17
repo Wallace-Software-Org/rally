@@ -1,4 +1,5 @@
 import { isKnownSport } from "@/lib/utils/sport-config";
+import { MAX_ACTIVITY_DURATION_MS } from "@/lib/utils/activity-lifecycle";
 
 export const TITLE_MAX = 120;
 export const DESCRIPTION_MIN = 20;
@@ -13,11 +14,56 @@ export function isValidSport(sport: string): boolean {
   return isKnownSport(sport);
 }
 
+export const END_BEFORE_START_ERROR = "End time must be after start time.";
+export const END_TOO_LATE_ERROR = "An activity can last at most 24 hours.";
+
+// "HH:MM" (the form's time picker values) to minutes since midnight.
+export function timeToMinutes(value: string): number {
+  const [h, m] = value.split(":").map(Number);
+  return h * 60 + m;
+}
+
+// Add minutes to an "HH:MM" value, wrapping past midnight. A wrapped end lands
+// before the start and is then reported by endTimeError, since an end time is
+// always on the start's date.
+export function addMinutesToTime(value: string, minutes: number): string {
+  const total = (((timeToMinutes(value) + minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+// Form check for an end time on the start's date. Empty end is an error too:
+// the End time field is always shown and always prefilled.
+export function endTimeError(startTime: string, endTime: string): string | null {
+  if (!endTime) return END_BEFORE_START_ERROR;
+  if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
+    return END_BEFORE_START_ERROR;
+  }
+  return null;
+}
+
+// Server check for a full ends_at instant. null is allowed (the end then
+// defaults to starts_at + 1 hour); otherwise it must be after the start and at
+// most 24 hours later.
+export function endsAtError(
+  startsAt: string,
+  endsAt: string | null | undefined,
+): string | null {
+  if (endsAt == null) return null;
+  const start = new Date(startsAt).getTime();
+  const end = new Date(endsAt).getTime();
+  if (!Number.isFinite(end)) return "Invalid end time";
+  if (!Number.isFinite(start)) return null; // the start check reports it
+  if (end <= start) return END_BEFORE_START_ERROR;
+  if (end - start > MAX_ACTIVITY_DURATION_MS) return END_TOO_LATE_ERROR;
+  return null;
+}
+
 export type ActivityInput = {
   sport: string;
   title: string;
   description: string;
   starts_at: string;
+  ends_at?: string | null;
   max_participants: number | null;
   location_name: string;
   lat: number | null;
@@ -65,6 +111,9 @@ export function validateActivityInput(
     (!Number.isFinite(data.lng) || data.lng < -180 || data.lng > 180)
   )
     return "Invalid location";
+
+  const endError = endsAtError(data.starts_at, data.ends_at);
+  if (endError) return endError;
 
   if (opts.requireFuture) {
     const t = new Date(data.starts_at).getTime();

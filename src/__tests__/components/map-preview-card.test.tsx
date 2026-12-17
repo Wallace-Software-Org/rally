@@ -366,3 +366,44 @@ describe("MapPreviewCard", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("MapPreviewCard — lifecycle", () => {
+  const minutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+
+  it("shows Happening now and 'until {end}' while live", () => {
+    renderCard({
+      activity: { ...mockActivity, starts_at: minutes(-10), ends_at: minutes(50) },
+    });
+    expect(screen.getByText("Happening now")).toBeInTheDocument();
+    expect(screen.getByText(/^until \d{1,2}:\d{2} (AM|PM)$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /join activity/i })).toBeInTheDocument();
+  });
+
+  it("does not show Happening now before the start", () => {
+    renderCard();
+    expect(screen.queryByText("Happening now")).not.toBeInTheDocument();
+  });
+
+  it("shows the ended line instead of Join once ended", () => {
+    renderCard({
+      activity: { ...mockActivity, starts_at: minutes(-120), ends_at: minutes(-60) },
+    });
+    expect(screen.getByText("This activity has ended")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /join activity/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("closes the modal and shows the ended line on an 'ended' join answer", async () => {
+    const onJoin = vi.fn(() =>
+      Promise.resolve({ ok: false, full: false, ended: true, error: "This activity has ended" }),
+    );
+    renderCard({ onJoin });
+    fireEvent.click(screen.getByRole("button", { name: /join activity/i }));
+    confirmJoinInModal();
+    await waitFor(() =>
+      expect(screen.getByText("This activity has ended")).toBeInTheDocument(),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+});

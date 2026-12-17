@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileByUsername } from "@/lib/queries/profiles";
 import ProfileView from "@/components/profile/profile-view";
+import NowProvider from "@/components/ui/now-provider";
+import { requestNow } from "@/lib/utils/activity-lifecycle";
 
 export default async function ProfilePage({
   params,
@@ -28,11 +30,17 @@ export default async function ProfilePage({
   const showUpdatedBanner =
     query.updated === "1" && !!user && user.id === profile.id;
 
+  // One "now" per request: Upcoming/Past and Happening now depend on it, and
+  // the client's first render must match this one (see NowProvider).
+  const now = requestNow();
+
   return (
-    <ProfileView
-      profile={profile}
-      currentUserId={user?.id ?? null}
-      showUpdatedBanner={showUpdatedBanner}
-    />
+    <NowProvider now={now}>
+      <ProfileView
+        profile={profile}
+        currentUserId={user?.id ?? null}
+        showUpdatedBanner={showUpdatedBanner}
+      />
+    </NowProvider>
   );
 }

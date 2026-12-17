@@ -14,6 +14,16 @@ import {
 import { LEGAL_CONTACT_EMAIL } from "@/lib/legal";
 import DatePicker from "@/components/ui/date-picker";
 import TimePicker from "@/components/ui/time-picker";
+import {
+  addMinutesToTime,
+  endTimeError,
+  timeToMinutes,
+} from "@/lib/utils/activity-validation";
+import {
+  DEFAULT_ACTIVITY_DURATION_MS,
+  activityDurationMs,
+  effectiveEndsAt,
+} from "@/lib/utils/activity-lifecycle";
 import Select from "@/components/ui/select";
 import Toggle from "@/components/ui/toggle";
 import Stepper from "@/components/ui/stepper";
@@ -205,7 +215,17 @@ export default function ActivityForm({
     mode === "duplicate"
       ? { date: "", time: parsedStartsAt.time }
       : parsedStartsAt;
-  const parsedEndsAt = parseDateParts(initialData.ends_at);
+  // Duration in minutes, the thing End time preserves: a new activity starts
+  // at 1 hour; edit, duplicate and repeat carry the source's (null ends_at
+  // counts as 1 hour, see activity-lifecycle).
+  const initialDurationMin = initialData.starts_at
+    ? Math.round(
+        activityDurationMs({
+          starts_at: initialData.starts_at,
+          ends_at: initialData.ends_at ?? null,
+        }) / 60_000,
+      )
+    : DEFAULT_ACTIVITY_DURATION_MS / 60_000;
 
   const [title, setTitle] = useState(initialData.title ?? "");
   // A prefilled activity no longer in the list (edit, duplicate, repeat of an
@@ -238,9 +258,9 @@ export default function ActivityForm({
   const [stepperValue, setStepperValue] = useState(
     initialData.max_participants ?? 4,
   );
-  const [endTime, setEndTime] = useState(parsedEndsAt.time);
-  const [endTimeVisible, setEndTimeVisible] = useState(
-    Boolean(initialData.ends_at),
+  const [durationMin, setDurationMin] = useState(initialDurationMin);
+  const [endTime, setEndTime] = useState(
+    startsAtParts.time ? addMinutesToTime(startsAtParts.time, initialDurationMin) : "",
   );
   const [visibility, setVisibility] = useState<"public" | "private">(
     initialData.visibility ?? "public",
@@ -293,9 +313,23 @@ export default function ActivityForm({
     return new Date(`${date}T${time}:00`).toISOString();
   }
 
+  // End time is on the start's date; an end at or before the start is an
+  // error, never "the next day".
   function endsAtIso(): string | null {
-    if (!endTimeVisible || !endTime || !date) return null;
+    if (!endTime || !date) return null;
     return new Date(`${date}T${endTime}:00`).toISOString();
+  }
+
+  // Moving the start moves the end with it, keeping the current duration (a
+  // user-set 2 hours stays 2 hours).
+  function changeStartTime(value: string) {
+    setTime(value);
+    setEndTime(addMinutesToTime(value, durationMin));
+  }
+
+  function changeEndTime(value: string) {
+    setEndTime(value);
+    if (time) setDurationMin(timeToMinutes(value) - timeToMinutes(time));
   }
 
   function markTouched(field: TouchedField) {
@@ -319,6 +353,15 @@ export default function ActivityForm({
     params.set("description", description.trim());
     params.set("skill_level", skillLevel);
     if (initialData.starts_at) params.set("starts_at", initialData.starts_at);
+    // Carries the duration: the duplicate form reads start and end and keeps
+    // the gap between them.
+    const sourceEndsAt = initialData.starts_at
+      ? effectiveEndsAt({
+          starts_at: initialData.starts_at,
+          ends_at: initialData.ends_at ?? null,
+        })
+      : null;
+    if (sourceEndsAt) params.set("ends_at", sourceEndsAt);
     if (typeof lat === "number") params.set("lat", String(lat));
     if (typeof lng === "number") params.set("lng", String(lng));
     if (limitSpots) params.set("max_participants", String(stepperValue));
@@ -406,6 +449,8 @@ export default function ActivityForm({
     !selectedStartTime ||
     selectedStartTime.getTime() >= validationNow.getTime() + 30 * 60 * 1000;
   const timeValid = timeSelected && timeAtLeastThirtyMinutesFromNow;
+  const endError = timeSelected ? endTimeError(time, endTime) : null;
+  const endValid = endError === null;
   const defaultOpenTime = date ? nextHalfHourTimeValue(validationNow) : "08:00";
   const locationHasSelectedResult =
     locationName.trim().length > 0 &&
@@ -420,6 +465,7 @@ export default function ActivityForm({
     descriptionValid &&
     dateValid &&
     timeValid &&
+    endValid &&
     !!currentStartsAt;
   const submitDisabled = submitting || !canSubmit;
   const showTitleError = touched.title && !titleValid;
@@ -429,6 +475,9 @@ export default function ActivityForm({
   const showTimeRequiredError = touched.time && !timeSelected;
   const showTimeLeadTimeError =
     touched.time && timeSelected && !timeAtLeastThirtyMinutesFromNow;
+  // The end follows the start, so only flag it once there is a start to
+  // compare against.
+  const showEndError = timeSelected && !endValid;
   const showDescriptionError = touched.description && !descriptionValid;
   const showSportError = touched.sport && !sportValid;
   const pageTitle = mode === "edit" ? "Edit activity" : "New activity";
@@ -579,31 +628,14 @@ export default function ActivityForm({
             )}
           </div>
 
+          {/* Start and End time side by side at every width: a time trigger
+              fits comfortably in half of the narrowest form column. End time
+              is always shown, prefilled to start + 1 hour, and follows the
+              start keeping the current duration. */}
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center">
-              <label className="field-label flex-1">
-                Start time
-              </label>
-              <button
-                type="button"
-                onClick={() => setEndTimeVisible((v) => !v)}
-                className="flex items-center justify-center w-5 h-5 rounded-full border border-brand-border text-brand-muted hover:border-brand-teal hover:text-brand-teal transition-colors duration-200 flex-none"
-                aria-label={endTimeVisible ? "Remove end time" : "Add end time"}
-              >
-                {endTimeVisible ? (
-                  <svg width="8" height="2" viewBox="0 0 8 2" fill="currentColor" aria-hidden="true">
-                    <rect width="8" height="1.5" rx="0.75" y="0.25" />
-                  </svg>
-                ) : (
-                  <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true">
-                    <rect x="3.25" width="1.5" height="8" rx="0.75" />
-                    <rect y="3.25" width="8" height="1.5" rx="0.75" />
-                  </svg>
-                )}
-              </button>
-            </div>
-            <div className="flex gap-2">
-              <div className="flex-1">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <label className="field-label">Start time</label>
                 <div className={highlightedTimeCls}>
                   <div
                     onBlur={(e) => {
@@ -619,7 +651,7 @@ export default function ActivityForm({
                       onChange={(value) => {
                         markTouched("time");
                         setValidationNow(new Date());
-                        setTime(value);
+                        changeStartTime(value);
                       }}
                       defaultOpenValue={defaultOpenTime}
                       placeholder="Select a time"
@@ -627,16 +659,15 @@ export default function ActivityForm({
                   </div>
                 </div>
               </div>
-              {endTimeVisible && (
-                <div className="flex-1">
-                  <TimePicker
-                    value={endTime}
-                    onChange={setEndTime}
-                    defaultOpenValue={time || defaultOpenTime}
-                    placeholder="End time"
-                  />
-                </div>
-              )}
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <label className="field-label">End time</label>
+                <TimePicker
+                  value={endTime}
+                  onChange={changeEndTime}
+                  defaultOpenValue={endTime || time || defaultOpenTime}
+                  placeholder="End time"
+                />
+              </div>
             </div>
             {showTimeRequiredError && (
               <p className="field-error">Select a time</p>
@@ -646,6 +677,7 @@ export default function ActivityForm({
                 Choose a time at least 30 minutes from now
               </p>
             )}
+            {showEndError && <p className="field-error">{endError}</p>}
           </div>
 
           <div className="flex flex-col gap-1.5">

@@ -36,7 +36,13 @@ import {
   cancelActivity,
   repeatActivity,
 } from "@/lib/actions/activities";
-import { getActivities, getActivityById } from "@/lib/queries/activities";
+import {
+  getActivities,
+  getActivitiesByUser,
+  getActivityById,
+} from "@/lib/queries/activities";
+import { notEndedFilter } from "@/lib/utils/activity-lifecycle";
+import { ACTIVITY_ENDED_ERROR } from "@/lib/utils/activity-participants";
 import { WAIVERS } from "@/lib/waivers";
 import { fakeWaiverTable, type FakeWaiverRow } from "@/test/fake-waiver-table";
 
@@ -110,6 +116,13 @@ describe("joinActivity (atomic capacity RPC)", () => {
     expect(res.error).toBe("This activity is full");
   });
 
+  it("maps 'ended' to ACTIVITY_ENDED_ERROR without joining", async () => {
+    mockRpc.mockResolvedValue({ data: "ended", error: null });
+    const res = await joinActivity("a1");
+    expect(res).toEqual({ ok: false, error: ACTIVITY_ENDED_ERROR });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("returns a closed error when the activity is cancelled", async () => {
     mockRpc.mockResolvedValue({ data: "closed", error: null });
     const res = await joinActivity("a1");
@@ -146,6 +159,7 @@ describe("joinActivity and leaveActivity invalidate joined state", () => {
 
   it.each([
     ["full", { data: "full", error: null }],
+    ["ended", { data: "ended", error: null }],
     ["closed", { data: "closed", error: null }],
     ["an rpc error", { data: null, error: { message: "boom" } }],
   ])("does not revalidate when the join fails (%s)", async (_label, rpc) => {
@@ -163,12 +177,58 @@ describe("joinActivity and leaveActivity invalidate joined state", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  function mockLeave(result: { data: unknown; error: unknown }) {
+  // leaveActivity reads the activity's timing (no leaving after the end),
+  // then deletes the participant row.
+  function mockLeave(
+    result: { data: unknown; error: unknown },
+    timing: { starts_at: string; ends_at: string | null } = {
+      starts_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      ends_at: null,
+    },
+  ) {
     const select = vi.fn(() => Promise.resolve(result));
-    mockFrom.mockReturnValue({
-      delete: () => ({ eq: () => ({ eq: () => ({ select }) }) }),
-    });
+    const del = vi.fn(() => ({ eq: () => ({ eq: () => ({ select }) }) }));
+    mockFrom.mockImplementation((table: string) =>
+      table === "activities"
+        ? {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: () => Promise.resolve({ data: timing }),
+              }),
+            }),
+          }
+        : { delete: del },
+    );
+    return { del };
   }
+
+  it("refuses to leave after the activity ended, without deleting", async () => {
+    const { del } = mockLeave(
+      { data: [{ id: "row-1" }], error: null },
+      {
+        starts_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+        ends_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+      },
+    );
+
+    const res = await leaveActivity("a1");
+
+    expect(res.error).toBe(ACTIVITY_ENDED_ERROR);
+    expect(del).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("still allows leaving while the activity is live", async () => {
+    mockLeave(
+      { data: [{ id: "row-1" }], error: null },
+      {
+        starts_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+        ends_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      },
+    );
+    const res = await leaveActivity("a1");
+    expect(res.error).toBeNull();
+  });
 
   it("revalidates the detail page and every listing after a successful leave", async () => {
     mockLeave({ data: [{ id: "row-1" }], error: null });
@@ -395,6 +455,32 @@ describe("updateActivity validation", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("rejects an end time at or before the start without writing", async () => {
+    const update = vi.fn();
+    mockFrom.mockReturnValue({ update });
+    const start = "2027-01-10T15:00:00.000Z";
+    const res = await updateActivity(
+      "a1",
+      validActivity({ starts_at: start, ends_at: start }),
+    );
+    expect(res.error).toBe("End time must be after start time.");
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a duration over 24 hours without writing", async () => {
+    const update = vi.fn();
+    mockFrom.mockReturnValue({ update });
+    const res = await updateActivity(
+      "a1",
+      validActivity({
+        starts_at: "2027-01-10T15:00:00.000Z",
+        ends_at: "2027-01-11T15:30:00.000Z",
+      }),
+    );
+    expect(res.error).toBe("An activity can last at most 24 hours.");
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("rejects camping, which was removed from the list", async () => {
     const update = vi.fn();
     mockFrom.mockReturnValue({ update });
@@ -478,6 +564,8 @@ describe("repeatActivity", () => {
                       external_link: null,
                       location_name: "Papago Park",
                       starts_at: startsAt,
+                      // A 2 hour source: the repeat keeps the duration.
+                      ends_at: "2026-07-01T19:00:00.000Z",
                       visibility: "private",
                       max_participants: 8,
                       skill_level: "Beginner",
@@ -506,14 +594,15 @@ describe("repeatActivity", () => {
     expect(query.get("visibility")).toBe("private");
     // Next future Wednesday 17:00 after the controlled "now".
     expect(query.get("starts_at")).toBe("2026-07-08T17:00:00.000Z");
+    expect(query.get("ends_at")).toBe("2026-07-08T19:00:00.000Z");
   });
 });
 
 describe("getActivities feed query", () => {
-  it("filters the feed to open activities (excludes cancelled)", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } });
-
+  function feedQuery() {
     const eqCalls: unknown[][] = [];
+    const orCalls: string[] = [];
+    const gtCalls: unknown[][] = [];
     const q: Record<string, unknown> = {};
     Object.assign(q, {
       select: () => q,
@@ -521,14 +610,88 @@ describe("getActivities feed query", () => {
         eqCalls.push(args);
         return q;
       },
-      gt: () => q,
+      or: (filter: string) => {
+        orCalls.push(filter);
+        return q;
+      },
+      gt: (...args: unknown[]) => {
+        gtCalls.push(args);
+        return q;
+      },
       order: () => Promise.resolve({ data: [] }),
     });
-    mockFrom.mockReturnValue(q);
+    mockFrom.mockImplementation((table: string) =>
+      table === "participants"
+        ? { select: () => ({ eq: () => Promise.resolve({ data: [] }) }) }
+        : q,
+    );
+    return { eqCalls, orCalls, gtCalls };
+  }
+
+  it("filters the feed to open activities (excludes cancelled)", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null } });
+    const { eqCalls } = feedQuery();
 
     const res = await getActivities();
     expect(res).toEqual([]);
     expect(eqCalls).toContainEqual(["status", "open"]);
+  });
+
+  it.each([
+    ["signed out", null],
+    ["signed in", { id: "u1" }],
+  ])(
+    "keeps only activities that have not ended (%s), with no start-time buffer",
+    async (_label, user) => {
+      mockGetUser.mockResolvedValue({ data: { user } });
+      const { orCalls, gtCalls } = feedQuery();
+      const now = Date.parse("2026-12-17T19:00:00.000Z");
+
+      await getActivities(now);
+
+      expect(orCalls).toContain(notEndedFilter(now));
+      expect(notEndedFilter(now)).toBe(
+        "ends_at.gt.2026-12-17T19:00:00.000Z,and(ends_at.is.null,starts_at.gt.2026-12-17T18:00:00.000Z)",
+      );
+      // The old 3 hour starts_at buffer is gone.
+      expect(gtCalls).toEqual([]);
+    },
+  );
+});
+
+describe("getActivitiesByUser personal feed query", () => {
+  it("keeps only not-ended activities for both the hosted and joined lists", async () => {
+    const now = Date.parse("2026-12-17T19:00:00.000Z");
+    const orCalls: string[] = [];
+    const gteCalls: unknown[][] = [];
+    const q: Record<string, unknown> = {};
+    Object.assign(q, {
+      select: () => q,
+      eq: () => q,
+      in: () => q,
+      or: (filter: string) => {
+        orCalls.push(filter);
+        return Promise.resolve({ data: [] });
+      },
+      gte: (...args: unknown[]) => {
+        gteCalls.push(args);
+        return q;
+      },
+    });
+    mockFrom.mockImplementation((table: string) =>
+      table === "participants"
+        ? {
+            select: () => ({
+              eq: () => Promise.resolve({ data: [{ activity_id: "a1" }] }),
+            }),
+          }
+        : q,
+    );
+
+    await getActivitiesByUser("u1", now);
+
+    expect(orCalls).toEqual([notEndedFilter(now), notEndedFilter(now)]);
+    expect(gteCalls).toEqual([]);
   });
 });
 

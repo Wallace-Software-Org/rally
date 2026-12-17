@@ -48,6 +48,8 @@ export default async function DuplicateActivityPage({
     max_participants: parseMaxParticipants(firstValue(params.max_participants)),
     external_link: firstValue(params.external_link),
     starts_at: firstValue(params.starts_at) || null,
+    // The source's end, so the form keeps its duration.
+    ends_at: firstValue(params.ends_at) || null,
     lat: parseCoordinate(firstValue(params.lat)),
     lng: parseCoordinate(firstValue(params.lng)),
   };

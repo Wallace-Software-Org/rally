@@ -8,6 +8,7 @@ import type {
 } from "@/types";
 import type { Database } from "@/types/supabase";
 import { toVisibility } from "@/lib/utils/visibility";
+import { notEndedFilter } from "@/lib/utils/activity-lifecycle";
 
 type ActivityRow = Database["public"]["Tables"]["activities"]["Row"];
 type ParticipantRow = Database["public"]["Tables"]["participants"]["Row"];
@@ -42,7 +43,13 @@ type FeedActivityRow = Pick<
   })[];
 };
 
-export async function getActivities(): Promise<ActivityWithParticipants[]> {
+// Feed and map: open activities that have not ended yet (ends_at in the
+// future, null ends_at counting as starts_at + 1 hour; see activity-lifecycle).
+// `now` is the page's request time, so the server render and the client's
+// first render agree on what is ended.
+export async function getActivities(
+  now: number = Date.now(),
+): Promise<ActivityWithParticipants[]> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -59,7 +66,7 @@ export async function getActivities(): Promise<ActivityWithParticipants[]> {
     `,
     )
     .eq("status", "open")
-    .gt("starts_at", new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()); // Arizona is UTC-7 (no DST); 3h buffer keeps local-time activities visible
+    .or(notEndedFilter(now));
 
   if (!user) {
     const { data } = await baseQuery
@@ -90,7 +97,7 @@ export async function getActivities(): Promise<ActivityWithParticipants[]> {
   return normalize(data);
 }
 
-// Upcoming public activities a profile is hosting OR attending, for the personal
+// Not-yet-ended (upcoming or live) public activities a profile is hosting OR attending, for the personal
 // feed at /feed/[username]. Same select shape as getActivities so the feed cards
 // render identically (host select adds username so attending cards can link the
 // "Hosted by" line); no visibility folding (private activities are unlisted), no
@@ -101,9 +108,10 @@ export async function getActivities(): Promise<ActivityWithParticipants[]> {
 // row on their own activities. Sorted by starts_at asc.
 export async function getActivitiesByUser(
   userId: string,
+  now: number = Date.now(),
 ): Promise<ActivityWithParticipants[]> {
   const supabase = await createClient();
-  const nowIso = new Date().toISOString();
+  const notEnded = notEndedFilter(now);
   const select = `
     id, creator_id, title, sport, external_link, location_name, starts_at,
     ends_at, visibility, max_participants, skill_level, lat, lng,
@@ -119,7 +127,7 @@ export async function getActivitiesByUser(
       .eq("creator_id", userId)
       .eq("status", "open")
       .eq("visibility", "public")
-      .gte("starts_at", nowIso),
+      .or(notEnded),
   ]);
 
   const joinedIds = (joinedRows ?? [])
@@ -133,7 +141,7 @@ export async function getActivitiesByUser(
           .in("id", joinedIds)
           .eq("status", "open")
           .eq("visibility", "public")
-          .gte("starts_at", nowIso)
+          .or(notEnded)
       : { data: [] };
 
   // Merge, dedupe by id (a hosted activity is also a joined row), sort asc.
@@ -188,6 +196,10 @@ type ActivityCoreRow = {
   status: string;
   creator_id: string;
   visibility: string;
+  // Added by 20261217120100_activity_for_viewer_ends_at. Optional so a
+  // database without that migration still works (null falls back to
+  // starts_at + 1 hour in activity-lifecycle).
+  ends_at?: string | null;
 };
 
 export async function getActivityById(
@@ -283,6 +295,7 @@ export async function getActivityById(
   // host.full_name stays nullable (see HostProfile) and is handled at render.
   return {
     ...data,
+    ends_at: data.ends_at ?? null,
     visibility: toVisibility(data.visibility),
     participants: (participantRows ?? []).map((p) => ({
       id: p.id,

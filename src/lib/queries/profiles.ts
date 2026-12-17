@@ -28,6 +28,7 @@ type HostingRow = Pick<
   | "location_name"
   | "skill_level"
   | "starts_at"
+  | "ends_at"
   | "max_participants"
   | "visibility"
   | "status"
@@ -232,7 +233,7 @@ export async function getProfileByUsername(
       .select(
         `
         id, title, sport, description, location_name, skill_level, starts_at,
-        max_participants, visibility, status,
+        ends_at, max_participants, visibility, status,
         participants (
           id, user_id,
           profiles ( full_name, avatar_url, username, instagram_handle )
@@ -262,7 +263,7 @@ export async function getProfileByUsername(
       .select(
         `
         id, title, sport, description, location_name, skill_level, starts_at,
-        max_participants, visibility, status,
+        ends_at, max_participants, visibility, status,
         host:profiles!activities_creator_id_fkey ( full_name, avatar_url, username ),
         participants (
           id, user_id,

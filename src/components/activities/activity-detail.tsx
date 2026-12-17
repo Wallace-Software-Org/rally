@@ -25,6 +25,7 @@ import BackButton from "@/components/ui/back-button";
 import Avatar from "@/components/ui/avatar";
 import { EditIcon, MapPinIcon } from "@/components/ui/icons";
 import {
+  ACTIVITY_ENDED_ERROR,
   ACTIVITY_FULL_ERROR,
   getParticipantsWithHostFirst,
   quickJoinLoginHref,
@@ -33,21 +34,14 @@ import {
 import { shouldBlurAvatarForViewer } from "@/lib/utils/avatar";
 import { isIOSDevice } from "@/lib/utils/platform";
 import { COPY_FEEDBACK_MS } from "@/lib/brand";
-
-function formatDetailDate(startsAt: string): string {
-  const d = new Date(startsAt);
-  const date = d.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-  const time = d.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-  return `${date} · ${time}`;
-}
+import { formatDetailDate, formatUntil } from "@/lib/utils/format-time";
+import {
+  effectiveEndsAt,
+  getActivityPhase,
+} from "@/lib/utils/activity-lifecycle";
+import { useNow } from "@/hooks/use-now";
+import HappeningNowTag from "@/components/ui/happening-now-tag";
+import EndedNotice from "@/components/activities/ended-notice";
 
 function Divider() {
   return <div className="h-px bg-brand-border" />;
@@ -321,8 +315,18 @@ export default function ActivityDetailView({
     initialShowPostedBanner,
   );
   const [showJustJoinedBanner, setShowJustJoinedBanner] = useState(false);
+  // Lifecycle (see activity-lifecycle). useNow() matches the server's request
+  // time on the first render, then ticks, so the page flips to live or ended
+  // while open. forcedEnded bridges an 'ended' answer from the server until
+  // the refresh re-seeds.
+  const now = useNow();
+  const phase = getActivityPhase(activity, now);
+  const [forcedEnded, setForcedEnded] = useState(false);
+  const ended = forcedEnded || phase === "ended";
+  const live = !ended && phase === "live";
+  const endsAt = effectiveEndsAt(activity);
   // Quick-join lands here with ?join=true: open the join modal right away, but
-  // only when there is actually something to join.
+  // only when there is actually something to join (never once it has ended).
   const [showJoinModal, setShowJoinModal] = useState(
     () =>
       autoOpenJoin &&
@@ -330,6 +334,7 @@ export default function ActivityDetailView({
       userId !== activity.creator_id &&
       !initiallyJoined &&
       activity.status !== "cancelled" &&
+      phase !== "ended" &&
       (activity.max_participants === null ||
         activity.participants.length < activity.max_participants),
   );
@@ -418,6 +423,13 @@ export default function ActivityDetailView({
     setJoining(true);
     const { error, waiverRequired } = await joinActivity(activity.id);
     const full = error === ACTIVITY_FULL_ERROR;
+    const endedNow = error === ACTIVITY_ENDED_ERROR;
+    if (endedNow) {
+      // It ended while the page was open: show the ended line (the modal
+      // closes on this answer) and re-seed from the server.
+      setForcedEnded(true);
+      router.refresh();
+    }
     if (full) {
       // Lost a simultaneous join: reflect Full at once, then re-seed from the
       // server snapshot (which includes the winner's row).
@@ -455,7 +467,7 @@ export default function ActivityDetailView({
       router.refresh();
     }
     setJoining(false);
-    return { ok: !error, full, waiverRequired, error };
+    return { ok: !error, full, ended: endedNow, waiverRequired, error };
   }
 
   async function handleLeave() {
@@ -464,6 +476,10 @@ export default function ActivityDetailView({
     const { error } = await leaveActivity(activity.id);
     if (!error) {
       removeParticipantByUserId(userId);
+      router.refresh();
+    } else if (error === ACTIVITY_ENDED_ERROR) {
+      // Leaving closes with the end too: switch to the ended line.
+      setForcedEnded(true);
       router.refresh();
     }
     setLeaving(false);
@@ -503,7 +519,13 @@ export default function ActivityDetailView({
   // ── CTA — rendered in bottom bar (mobile), inline (md/lg), right panel (xl).
   // Viewer-side only: the host's primary action is Share to Story, and Edit is
   // a ghost button on the tag row, so neither call site renders this for a host.
-  const ctaButton = isJoined ? (
+  // Ended: a plain line replaces Join/Leave for every viewer (not a disabled
+  // button). Who's going, the details, and the host's tools stay.
+  const ctaButton = ended ? (
+    <div className="w-full max-w-156">
+      <EndedNotice />
+    </div>
+  ) : isJoined ? (
     <button
       data-leave-btn
       onClick={() => (leaveConfirm ? handleLeave() : setLeaveConfirm(true))}
@@ -651,7 +673,7 @@ export default function ActivityDetailView({
   ) : null;
 
   const registerBtn = (tier: string) =>
-    userId && activity.external_link ? (
+    userId && activity.external_link && !ended ? (
       <a
         href={activity.external_link}
         target="_blank"
@@ -762,9 +784,18 @@ export default function ActivityDetailView({
                     strokeLinecap="round"
                   />
                 </svg>
-                {activity.starts_at
-                  ? formatDetailDate(activity.starts_at)
-                  : "Date and time not set"}
+                {live && endsAt ? (
+                  // Live: the tag takes the time's place; the line reads
+                  // "until {end}".
+                  <>
+                    <HappeningNowTag />
+                    <span>{formatUntil(endsAt)}</span>
+                  </>
+                ) : activity.starts_at ? (
+                  formatDetailDate(activity.starts_at)
+                ) : (
+                  "Date and time not set"
+                )}
               </p>
               {/* Location row — xl only (map stays in right panel) */}
               {activity.location_name && (
@@ -1027,7 +1058,7 @@ export default function ActivityDetailView({
       {/* Never offered to someone already going (the live list is the source of
           truth), whether opened by the button, autoOpenJoin, or a stale ?join=true. */}
       <AnimatePresence>
-        {showJoinModal && !isJoined && !isHost && (
+        {showJoinModal && !isJoined && !isHost && !ended && (
           <JoinConfirmModal
             activity={activity}
             waiverAccepted={participantWaiverAccepted}

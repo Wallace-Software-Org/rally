@@ -1,8 +1,12 @@
 import type { ActivityWithParticipants } from "@/types";
+import { activityDayKey } from "@/lib/utils/format-time";
 
-// Calendar helpers for the feed's month view. All bucketing is viewer-local:
-// day membership is read off a Date's local components (getFullYear/Month/Date),
-// so an activity at 11:30pm local lands on that local day, not the UTC day.
+// Calendar helpers for the feed's month view. Grid cells are plain calendar
+// dates (local-midnight Dates built from year/month/day), identical on the
+// server and in the browser. An activity lands on its Phoenix (activity-local)
+// calendar day, via activityDayKey, the same zone its time renders in, so the
+// server render and the browser agree on which cell holds it (no hydration
+// mismatch). Multi-market time zones are backlogged.
 
 const MONTH_NAMES = [
   "January",
@@ -85,7 +89,7 @@ export function buildMonthGrid({ year, month }: YearMonth): DayCell[] {
   return cells;
 }
 
-// Bucket activities by their viewer-local start day; within a day, earliest
+// Bucket activities by their Phoenix start day; within a day, earliest
 // first. Skips activities without a start time.
 export function groupActivitiesByDay(
   activities: ActivityWithParticipants[],
@@ -93,7 +97,7 @@ export function groupActivitiesByDay(
   const map = new Map<string, ActivityWithParticipants[]>();
   for (const activity of activities) {
     if (!activity.starts_at) continue;
-    const key = localDayKey(new Date(activity.starts_at));
+    const key = activityDayKey(activity.starts_at);
     const bucket = map.get(key);
     if (bucket) bucket.push(activity);
     else map.set(key, [activity]);

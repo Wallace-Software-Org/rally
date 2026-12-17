@@ -14,6 +14,7 @@ import {
 import { getSiteUrl } from "@/lib/utils/site-url";
 import { COPY_FEEDBACK_MS } from "@/lib/brand";
 import { upcomingOpenCount } from "@/lib/utils/hosting";
+import { useNow } from "@/hooks/use-now";
 import ProfileSettingsMenu from "@/components/profile/profile-settings-menu";
 import HostingManager from "@/components/profile/hosting-manager";
 import AttendingManager from "@/components/profile/attending-manager";
@@ -189,13 +190,14 @@ function TabBar({
   onTabChange: (t: "going" | "hosting") => void;
 }) {
   const TAB_LABELS = { going: "Attending", hosting: "Hosting" } as const;
+  const now = useNow();
   return (
     <>
       {(["hosting", "going"] as const).map((t) => {
         const count =
           t === "hosting"
-            ? upcomingOpenCount(profile.hosting)
-            : upcomingOpenCount(profile.going);
+            ? upcomingOpenCount(profile.hosting, now)
+            : upcomingOpenCount(profile.going, now);
         const isActive = tab === t;
         return (
           <button

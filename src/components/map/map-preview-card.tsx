@@ -9,7 +9,14 @@ import type {
   JoinResult,
   ParticipantProfile,
 } from "@/types";
-import { formatActivityTime } from "@/lib/utils/format-time";
+import { formatActivityTime, formatUntil } from "@/lib/utils/format-time";
+import {
+  effectiveEndsAt,
+  getActivityPhase,
+} from "@/lib/utils/activity-lifecycle";
+import { useNow } from "@/hooks/use-now";
+import HappeningNowTag from "@/components/ui/happening-now-tag";
+import EndedNotice from "@/components/activities/ended-notice";
 import ActivityPill from "@/components/ui/activity-pill";
 import { MapPinIcon } from "@/components/ui/icons";
 import ShareStoryModal from "@/components/ui/share-story-modal";
@@ -73,6 +80,15 @@ export default function MapPreviewCard({
   const [forcedFull, setForcedFull] = useForcedFull(participantCount, max);
   const isFull = max !== null && (forcedFull || participantCount >= max);
 
+  // Lifecycle (see activity-lifecycle). forcedEnded bridges an 'ended' join
+  // answer until the refresh drops the activity from the feed.
+  const now = useNow();
+  const phase = getActivityPhase(activity, now);
+  const [forcedEnded, setForcedEnded] = useState(false);
+  const ended = forcedEnded || phase === "ended";
+  const live = !ended && phase === "live";
+  const endsAt = effectiveEndsAt(activity);
+
   useEffect(() => {
     if (!confirming) return;
     function onOutside(e: MouseEvent) {
@@ -90,6 +106,11 @@ export default function MapPreviewCard({
     if (isJoined) return { ok: true, full: false };
     setIsJoining(true);
     const result = await onJoin();
+    if (result.ended) {
+      // The modal closes and the popup shows the ended line; the feed's
+      // refresh then drops the activity.
+      setForcedEnded(true);
+    }
     if (result.full) {
       // Show Full at once, then re-seed from the server snapshot (which holds
       // the winner's row) so the feed card behind this popup heals too — the
@@ -149,6 +170,8 @@ export default function MapPreviewCard({
     >
       Manage
     </Link>
+  ) : ended ? (
+    <EndedNotice />
   ) : userId === null ? (
     <div className="flex w-full flex-col items-center gap-1.5">
       <Link
@@ -234,11 +257,20 @@ export default function MapPreviewCard({
         </button>
 
         {/* Activity pill + time */}
-        <div className="flex items-center gap-2 pr-8">
+        <div className="flex items-center gap-2 pr-8 flex-wrap">
           <ActivityPill sport={activity.sport} />
-          <span className="text-xs text-brand-muted">
-            {formatActivityTime(activity.starts_at)}
-          </span>
+          {live && endsAt ? (
+            <>
+              <HappeningNowTag />
+              <span className="text-xs text-brand-muted">
+                {formatUntil(endsAt)}
+              </span>
+            </>
+          ) : (
+            <span className="text-xs text-brand-muted">
+              {formatActivityTime(activity.starts_at, now)}
+            </span>
+          )}
         </div>
 
         {/* Title */}
@@ -287,7 +319,7 @@ export default function MapPreviewCard({
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {showJoinModal && !isJoined && (
+        {showJoinModal && !isJoined && !ended && (
           <JoinConfirmModal
             activity={activity}
             waiverAccepted={participantWaiverAccepted}

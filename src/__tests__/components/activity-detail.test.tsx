@@ -79,6 +79,7 @@ const mockActivity: ActivityDetail = {
   description: "Casual doubles, all levels welcome.",
   location_name: "Chaparral Park",
   starts_at: new Date(Date.now() + 3_600_000).toISOString(),
+  ends_at: null,
   max_participants: 4,
   skill_level: "all",
   visibility: "public",
@@ -1017,5 +1018,98 @@ describe("ActivityDetailView — posted banner (shared Banner)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText("Your activity is live.")).not.toBeInTheDocument();
     window.history.replaceState(null, "", "/");
+  });
+});
+
+// ── Activity lifecycle (ends_at rule) ─────────────────────────────────────────
+describe("ActivityDetailView — lifecycle", () => {
+  const minutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+  const live = { starts_at: minutes(-30), ends_at: minutes(30) };
+  const ended = { starts_at: minutes(-120), ends_at: minutes(-60) };
+
+  it("shows Happening now and 'until {end}' while live, and keeps Join open", () => {
+    renderAsViewer(live);
+    expect(screen.getAllByText("Happening now").length).toBeGreaterThan(0);
+    expect(screen.getByText(/^until \d{1,2}:\d{2} (AM|PM)$/)).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "Join activity" }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("does not show Happening now before the start", () => {
+    renderAsViewer();
+    expect(screen.queryByText("Happening now")).not.toBeInTheDocument();
+  });
+
+  it("replaces Join with a plain ended line (not a button) once ended", () => {
+    renderAsViewer(ended);
+    const lines = screen.getAllByText("This activity has ended");
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line.tagName).not.toBe("BUTTON");
+    expect(
+      screen.queryByRole("button", { name: /join activity/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Happening now")).not.toBeInTheDocument();
+    // Details and Who's going stay.
+    expect(screen.getByText("Casual doubles, all levels welcome.")).toBeInTheDocument();
+  });
+
+  it("replaces Going/Leave for a participant once ended", () => {
+    render(
+      <ActivityDetailView
+        activity={{
+          ...mockActivity,
+          ...ended,
+          participants: [
+            ...mockActivity.participants,
+            { id: "p-2", user_id: "viewer-99", profiles: null },
+          ],
+        }}
+        participantWaiverAccepted={true}
+        userId="viewer-99"
+      />,
+    );
+    expect(screen.getAllByText("This activity has ended").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /going/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /leave activity/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the host's Edit and Share tools once ended", () => {
+    renderAsHost(ended);
+    expect(screen.getByRole("link", { name: /edit/i })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: /share to story/i }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("does not auto-open the quick-join modal for an ended activity", () => {
+    render(
+      <ActivityDetailView
+        activity={{ ...mockActivity, ...ended }}
+        participantWaiverAccepted={true}
+        userId="viewer-99"
+        autoOpenJoin
+      />,
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("closes the modal, shows the ended line, and refreshes on an 'ended' join answer", async () => {
+    vi.mocked(joinActivity).mockResolvedValueOnce({
+      ok: false,
+      error: "This activity has ended",
+    });
+    renderAsViewer(live);
+    fireEvent.click(screen.getAllByRole("button", { name: "Join activity" })[0]);
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Join activity" }));
+
+    await waitFor(() =>
+      expect(screen.getAllByText("This activity has ended").length).toBeGreaterThan(0),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(refresh).toHaveBeenCalled();
   });
 });

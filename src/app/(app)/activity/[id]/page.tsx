@@ -9,13 +9,15 @@ import { activityLoginHref } from "@/lib/utils/activity-participants";
 import { getSportLabel } from "@/lib/utils/sport-config";
 import { SHARE_CARD } from "@/lib/brand";
 import ActivityDetailView from "@/components/activities/activity-detail";
+import NowProvider from "@/components/ui/now-provider";
+import { isActivityEnded, requestNow } from "@/lib/utils/activity-lifecycle";
+import { ACTIVITY_TIME_ZONE } from "@/lib/utils/format-time";
 import type { ActivityDetail } from "@/types";
 
 const DESCRIPTION_MAX_LEN = 160;
 // The share card is cut for an Instagram story (1080x1920, portrait), not a
 // landscape OG card, but it's the only per-activity image Rally generates —
 // explicit width/height so platforms that honor them don't guess a crop.
-const APP_TIME_ZONE = "America/Phoenix";
 
 function truncateDescription(text: string): string {
   if (text.length <= DESCRIPTION_MAX_LEN) return text;
@@ -39,7 +41,7 @@ function fallbackDescription(activity: ActivityDetail): string {
     weekday: "short",
     month: "short",
     day: "numeric",
-    timeZone: APP_TIME_ZONE,
+    timeZone: ACTIVITY_TIME_ZONE,
   });
   return `${sportLabel} in ${activity.location_name}, ${date}`;
 }
@@ -160,7 +162,14 @@ export default async function ActivityPage({
     userId !== null &&
     (userId === activity.creator_id ||
       activity.participants.some((p) => p.user_id === userId));
-  const autoOpenJoin = joinParam === "true" && userId !== null && !alreadyGoing;
+  // One "now" per request, shared with the client's first render (see
+  // NowProvider). Quick join never opens the modal once the activity ended.
+  const now = requestNow();
+  const autoOpenJoin =
+    joinParam === "true" &&
+    userId !== null &&
+    !alreadyGoing &&
+    !isActivityEnded(activity, now);
 
   // Fetch the viewer's profile once when authenticated and reuse it for both
   // the onboarding banner check and the optimistic Who's going avatar.
@@ -180,6 +189,7 @@ export default async function ActivityPage({
     viewerProfile.avatar_url !== null;
 
   return (
+    <NowProvider now={now}>
     <ActivityDetailView
       activity={activity}
       userId={userId}
@@ -199,5 +209,6 @@ export default async function ActivityPage({
           : null
       }
     />
+    </NowProvider>
   );
 }

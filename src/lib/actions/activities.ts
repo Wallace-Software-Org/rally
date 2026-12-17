@@ -5,9 +5,17 @@ import { after } from "next/server";
 import { redirect, RedirectType } from "next/navigation";
 import { SPORT_KEYS } from "@/lib/utils/sport-config";
 import { nextWeeklyOccurrence } from "@/lib/utils/next-occurrence";
+import {
+  DEFAULT_ACTIVITY_DURATION_MS,
+  activityDurationMs,
+  getActivityPhase,
+} from "@/lib/utils/activity-lifecycle";
 import { validateActivityInput } from "@/lib/utils/activity-validation";
 import { requireUser } from "@/lib/actions/require-user";
-import { ACTIVITY_FULL_ERROR } from "@/lib/utils/activity-participants";
+import {
+  ACTIVITY_ENDED_ERROR,
+  ACTIVITY_FULL_ERROR,
+} from "@/lib/utils/activity-participants";
 import { hasAcceptedWaiver } from "@/lib/queries/waivers";
 import { WAIVER_REQUIRED_ERROR } from "@/lib/waivers";
 import {
@@ -91,6 +99,8 @@ export async function joinActivity(activityId: string): Promise<{
       return { ok: true, error: null };
     case "full":
       return { ok: false, error: ACTIVITY_FULL_ERROR };
+    case "ended":
+      return { ok: false, error: ACTIVITY_ENDED_ERROR };
     case "closed":
       return { ok: false, error: "This activity is no longer open" };
     case "not_found":
@@ -105,6 +115,17 @@ export async function leaveActivity(
 ): Promise<{ error: string | null }> {
   const { supabase, user, error: authError } = await requireUser();
   if (authError) return { error: authError };
+
+  // No leaving after the end: the participant list of an ended activity is
+  // its record of who went. A participant can read the row under RLS.
+  const { data: timing } = await supabase
+    .from("activities")
+    .select("starts_at, ends_at")
+    .eq("id", activityId)
+    .maybeSingle();
+  if (timing && getActivityPhase(timing, Date.now()) === "ended") {
+    return { error: ACTIVITY_ENDED_ERROR };
+  }
 
   // select() returns the deleted rows so we only notify on a real leave, never
   // on a no-op delete (user was not a participant).
@@ -177,7 +198,7 @@ export async function createActivity(data: {
   const endsAt =
     rawEndsAt ??
     new Date(
-      new Date(data.starts_at).getTime() + 60 * 60 * 1000,
+      new Date(data.starts_at).getTime() + DEFAULT_ACTIVITY_DURATION_MS,
     ).toISOString();
 
   const { data: activity, error: actErr } = await supabase
@@ -336,7 +357,7 @@ export async function repeatActivity(
     .select(
       `
       title, sport, description, external_link, location_name, starts_at,
-      visibility, max_participants, skill_level, lat, lng
+      ends_at, visibility, max_participants, skill_level, lat, lng
     `,
     )
     .eq("id", activityId)
@@ -353,7 +374,15 @@ export async function repeatActivity(
   params.set("skill_level", source.skill_level ?? "");
   params.set("visibility", source.visibility ?? "public");
   if (source.starts_at) {
-    params.set("starts_at", nextWeeklyOccurrence(source.starts_at));
+    const nextStart = nextWeeklyOccurrence(source.starts_at);
+    params.set("starts_at", nextStart);
+    // Same duration as the source (null ends_at counts as 1 hour).
+    params.set(
+      "ends_at",
+      new Date(
+        new Date(nextStart).getTime() + activityDurationMs(source),
+      ).toISOString(),
+    );
   }
   if (typeof source.lat === "number") params.set("lat", String(source.lat));
   if (typeof source.lng === "number") params.set("lng", String(source.lng));

@@ -312,3 +312,44 @@ describe("ActivityCardDesktop", () => {
     expect(screen.getByText("Open")).toBeInTheDocument();
   });
 });
+
+describe("ActivityCardDesktop — lifecycle", () => {
+  const minutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+
+  it("shows Happening now and 'until {end}' in place of the time while live", () => {
+    render(
+      <ActivityCardDesktop
+        {...base}
+        activity={{ ...mockActivity, starts_at: minutes(-15), ends_at: minutes(45) }}
+      />,
+    );
+    expect(screen.getByText("Happening now")).toBeInTheDocument();
+    expect(screen.getByText(/^until \d{1,2}:\d{2} (AM|PM)$/)).toBeInTheDocument();
+    expect(screen.queryByText("Today")).not.toBeInTheDocument();
+    // Joining stays open while live.
+    expect(screen.getByRole("button", { name: "Join" })).toBeInTheDocument();
+  });
+
+  it("shows the time label, not Happening now, before the start", () => {
+    render(<ActivityCardDesktop {...base} />);
+    expect(screen.queryByText("Happening now")).not.toBeInTheDocument();
+  });
+
+  it("closes the modal and reads Ended on an 'ended' join answer", async () => {
+    const onJoin = vi.fn(() =>
+      Promise.resolve({
+        ok: false,
+        full: false,
+        ended: true,
+        error: "This activity has ended",
+      }),
+    );
+    render(<ActivityCardDesktop {...base} onJoin={onJoin} />);
+    fireEvent.click(screen.getByRole("button", { name: "Join" }));
+    confirmJoinInModal();
+
+    await waitFor(() => expect(screen.getByText("Ended")).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Join" })).not.toBeInTheDocument();
+  });
+});

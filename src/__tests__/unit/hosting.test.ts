@@ -21,6 +21,7 @@ function act(over: Partial<HostedActivity> & { id: string }): HostedActivity {
     location_name: "Papago Park",
     skill_level: null,
     starts_at: iso(1),
+    ends_at: null,
     max_participants: null,
     visibility: "public",
     status: "open",
@@ -34,7 +35,7 @@ function participant(userId: string): HostParticipant {
 }
 
 describe("splitActivitiesByTime", () => {
-  it("splits on starts_at vs now", () => {
+  it("splits on the end (ends_at), not the start", () => {
     const activities = [
       act({ id: "future", starts_at: iso(24) }),
       act({ id: "past", starts_at: iso(-24) }),
@@ -64,6 +65,36 @@ describe("splitActivitiesByTime", () => {
     const { upcoming, past } = splitActivitiesByTime(activities, NOW);
     expect(upcoming.map((a) => a.id)).toEqual(["u-soon", "u-late"]);
     expect(past.map((a) => a.id)).toEqual(["p-recent", "p-old"]);
+  });
+});
+
+describe("splitActivitiesByTime lifecycle (ends_at rule)", () => {
+  it("keeps a live activity in Upcoming until its end", () => {
+    const activities = [
+      act({ id: "live", starts_at: iso(-1), ends_at: iso(1) }),
+      act({ id: "ended", starts_at: iso(-3), ends_at: iso(-1) }),
+    ];
+    const { upcoming, past } = splitActivitiesByTime(activities, NOW);
+    expect(upcoming.map((a) => a.id)).toEqual(["live"]);
+    expect(past.map((a) => a.id)).toEqual(["ended"]);
+  });
+
+  it("treats a null ends_at as start + 1 hour", () => {
+    const activities = [
+      act({ id: "within-hour", starts_at: iso(-0.5), ends_at: null }),
+      act({ id: "past-hour", starts_at: iso(-1.5), ends_at: null }),
+    ];
+    const { upcoming, past } = splitActivitiesByTime(activities, NOW);
+    expect(upcoming.map((a) => a.id)).toEqual(["within-hour"]);
+    expect(past.map((a) => a.id)).toEqual(["past-hour"]);
+  });
+
+  it("counts a live activity in the tab badge, not an ended one", () => {
+    const activities = [
+      act({ id: "live", starts_at: iso(-1), ends_at: iso(1) }),
+      act({ id: "ended", starts_at: iso(-3), ends_at: iso(-1) }),
+    ];
+    expect(upcomingOpenCount(activities, NOW)).toBe(1);
   });
 });
 

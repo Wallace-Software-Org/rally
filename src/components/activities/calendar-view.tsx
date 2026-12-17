@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ActivityWithParticipants, JoinResult } from "@/types";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { formatActivityTime } from "@/lib/utils/format-time";
+import { useNow } from "@/hooks/use-now";
 import { spotsLeftText } from "@/lib/utils/activity-participants";
 import {
   type YearMonth,
@@ -234,8 +235,9 @@ export default function CalendarView({
 }
 
 function AgendaRow({ activity }: { activity: ActivityWithParticipants }) {
+  const now = useNow();
   const meta = [
-    activity.starts_at ? formatActivityTime(activity.starts_at) : null,
+    activity.starts_at ? formatActivityTime(activity.starts_at, now) : null,
     activity.location_name,
     spotsLeftText(activity.max_participants, activity.participants.length),
   ]

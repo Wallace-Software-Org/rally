@@ -52,6 +52,7 @@ function hosted(over: Partial<HostedActivity>): HostedActivity {
     location_name: "Papago Park",
     skill_level: "Beginner",
     starts_at: FUTURE,
+    ends_at: null,
     max_participants: 6,
     visibility: "public",
     status: "open",
@@ -207,5 +208,39 @@ describe("HostingManager md threshold", () => {
     expect(copy).toHaveTextContent("Copy link");
     expect(copy.querySelector(".md\\:inline")).toBeNull();
     expect(copy.className).not.toContain("w-10");
+  });
+});
+
+describe("HostingManager — lifecycle", () => {
+  const minutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+
+  it("keeps a live activity in Upcoming with Happening now and 'until {end}'", () => {
+    render(
+      <HostingManager
+        activities={[hosted({ starts_at: minutes(-20), ends_at: minutes(40) })]}
+        isOwner
+        hostId="host-1"
+      />,
+    );
+    expect(screen.getByText("Upcoming (1)")).toBeInTheDocument();
+    expect(screen.getByText("Happening now")).toBeInTheDocument();
+    expect(screen.getByText(/^until \d{1,2}:\d{2} (AM|PM)/)).toBeInTheDocument();
+  });
+
+  it("does not show Happening now before the start", () => {
+    render(<HostingManager activities={[hosted({})]} isOwner hostId="host-1" />);
+    expect(screen.queryByText("Happening now")).not.toBeInTheDocument();
+  });
+
+  it("moves an ended activity to Past", () => {
+    render(
+      <HostingManager
+        activities={[hosted({ starts_at: minutes(-120), ends_at: minutes(-60) })]}
+        isOwner
+        hostId="host-1"
+      />,
+    );
+    expect(screen.getByText("Upcoming (0)")).toBeInTheDocument();
+    expect(screen.getByText("Past (1)")).toBeInTheDocument();
   });
 });

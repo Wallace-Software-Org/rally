@@ -8,6 +8,8 @@ import { hasAcceptedWaiver } from "@/lib/queries/waivers";
 import { getSiteUrl } from "@/lib/utils/site-url";
 import AppNav from "@/components/nav/app-nav";
 import PersonalFeed from "@/components/activities/personal-feed";
+import NowProvider from "@/components/ui/now-provider";
+import { requestNow } from "@/lib/utils/activity-lifecycle";
 import { Logo } from "@/components/ui/logo";
 
 export async function generateMetadata({
@@ -61,11 +63,15 @@ export default async function PersonalFeedPage({
 
   if (!host) notFound();
 
+  // One "now" per request, shared by the not-ended query filter and the client
+  // render (see NowProvider), so both agree on what is live or ended.
+  const now = requestNow();
+
   // The page is a public read; only fetch the viewer's own profile (for the
   // normal header) when signed in.
   const [activities, viewerProfile, participantWaiverAccepted] =
     await Promise.all([
-      getActivitiesByUser(host.id),
+      getActivitiesByUser(host.id, now),
       user
         ? supabase
             .from("profiles")
@@ -86,6 +92,7 @@ export default async function PersonalFeedPage({
       ) : (
         <WordmarkHeader />
       )}
+      <NowProvider now={now}>
       <PersonalFeed
         activities={activities}
         userId={user?.id ?? null}
@@ -100,6 +107,7 @@ export default async function PersonalFeedPage({
           instagram_handle: host.instagram_handle,
         }}
       />
+      </NowProvider>
     </div>
   );
 }

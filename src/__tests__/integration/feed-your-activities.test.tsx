@@ -36,10 +36,13 @@ import { ActivitiesPicker } from "@/components/activities/activity-filters";
 
 async function feedUserActivities(sports: string[] | null): Promise<string[]> {
   profileSports.value = sports;
+  // Suspense > NowProvider > ActivityFeed
   const el = (await HomePage()) as React.ReactElement<{
-    children: React.ReactElement<{ userActivities: string[] }>;
+    children: React.ReactElement<{
+      children: React.ReactElement<{ userActivities: string[] }>;
+    }>;
   }>;
-  return el.props.children.props.userActivities;
+  return el.props.children.props.children.props.userActivities;
 }
 
 const before = (a: Element, b: Element) =>

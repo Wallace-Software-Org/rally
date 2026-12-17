@@ -1,20 +1,26 @@
 import type { HostParticipant } from "@/types";
 import { spotsLeftText } from "@/lib/utils/activity-participants";
+import { getActivityPhase } from "@/lib/utils/activity-lifecycle";
 
-// Split activities into upcoming and past by start time. Cancelled activities
-// whose start time is still in the future stay in Upcoming (shown cancelled)
-// until their date passes; then they fall into Past like any other. Upcoming is
-// soonest-first; Past is most-recent-first. Shared by Hosting and Attending.
-export function splitActivitiesByTime<T extends { starts_at: string }>(
+type Timed = { starts_at: string; ends_at?: string | null };
+
+// Split activities into upcoming and past by the lifecycle rule (see
+// activity-lifecycle): Upcoming is anything not yet ended, so a live activity
+// stays in Upcoming until its end; Past is ended. Cancelled activities follow
+// the same rule (shown cancelled in Upcoming until they would have ended).
+// Upcoming is soonest-first; Past is most-recent-first. Shared by Hosting and
+// Attending. `now` comes from useNow() so the first client render matches the
+// server.
+export function splitActivitiesByTime<T extends Timed>(
   activities: T[],
-  now: number = Date.now(),
+  now: number,
 ): { upcoming: T[]; past: T[] } {
   const upcoming: T[] = [];
   const past: T[] = [];
 
   for (const a of activities) {
-    if (new Date(a.starts_at).getTime() > now) upcoming.push(a);
-    else past.push(a);
+    if (getActivityPhase(a, now) === "ended") past.push(a);
+    else upcoming.push(a);
   }
 
   upcoming.sort(
@@ -29,13 +35,14 @@ export function splitActivitiesByTime<T extends { starts_at: string }>(
   return { upcoming, past };
 }
 
-// Tab badge count: only upcoming, non-cancelled activities. Shared by the
-// Hosting and Attending tabs.
-export function upcomingOpenCount<
-  T extends { status: string; starts_at: string },
->(activities: T[], now: number = Date.now()): number {
+// Tab badge count: only upcoming (not ended, so live counts), non-cancelled
+// activities. Shared by the Hosting and Attending tabs.
+export function upcomingOpenCount<T extends Timed & { status: string }>(
+  activities: T[],
+  now: number,
+): number {
   return activities.filter(
-    (a) => a.status === "open" && new Date(a.starts_at).getTime() > now,
+    (a) => a.status === "open" && getActivityPhase(a, now) !== "ended",
   ).length;
 }
 

@@ -9,7 +9,13 @@ import { toKnownSport } from "@/lib/utils/sport-config";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ActivityWithParticipants, JoinResult } from "@/types";
 import { joinActivity, leaveActivity } from "@/lib/actions/activities";
-import { ACTIVITY_FULL_ERROR } from "@/lib/utils/activity-participants";
+import {
+  ACTIVITY_ENDED_ERROR,
+  ACTIVITY_FULL_ERROR,
+} from "@/lib/utils/activity-participants";
+import { getActivityPhase } from "@/lib/utils/activity-lifecycle";
+import { useNow } from "@/hooks/use-now";
+import { activityDayKey } from "@/lib/utils/format-time";
 import { updateUserLocation } from "@/lib/actions/profiles";
 import MapPreviewCard from "@/components/map/map-preview-card";
 import {
@@ -98,7 +104,11 @@ export default function ActivityFeed({
   const [show, setShow] = useState<ShowFilter>("all");
   // Map (default) vs calendar. Client-only, not persisted. Shared here so the
   // mobile and desktop trees never diverge.
-  const [now] = useState(() => new Date());
+  // "Today" for the calendar: the Phoenix day of useNow(), as a local-midnight
+  // Date the grid helpers read. useNow() returns the server's request time on
+  // the first render, so the highlighted day matches the server HTML.
+  const clock = useNow();
+  const now = useMemo(() => keyToDate(activityDayKey(clock)), [clock]);
   const [view, setView] = useState<FeedView>(urlSeed.view);
   const [calendarMonth, setCalendarMonth] = useState<YearMonth>(() =>
     currentYearMonth(now),
@@ -141,10 +151,18 @@ export default function ActivityFeed({
 
   const hasCoords = coords != null;
 
-  const activitiesWithLocalParticipation = useMemo(() => {
-    if (!userId) return activities;
+  // Ended activities drop off on the client too, without a reload: the server
+  // query already excludes them, and useNow() ticks so one that ends while
+  // the page is open disappears on the next tick.
+  const current = useMemo(
+    () => activities.filter((a) => getActivityPhase(a, clock) !== "ended"),
+    [activities, clock],
+  );
 
-    return activities.map((activity) => {
+  const activitiesWithLocalParticipation = useMemo(() => {
+    if (!userId) return current;
+
+    return current.map((activity) => {
       const hasUserParticipant = activity.participants.some(
         (participant) => participant.user_id === userId,
       );
@@ -168,7 +186,7 @@ export default function ActivityFeed({
             ),
       };
     });
-  }, [activities, joined, userId]);
+  }, [current, joined, userId]);
 
   // Client-side distance filtering for now. Move server-side (bounding box /
   // PostGIS) once data scales beyond a single region.
@@ -317,9 +335,15 @@ export default function ActivityFeed({
       return next;
     });
 
+    const ended = error === ACTIVITY_ENDED_ERROR;
+    // Ended: the refresh re-seeds the feed from the not-ended query, which
+    // drops the card.
+    if (ended) router.refresh();
+
     return {
       ok: !error,
       full: error === ACTIVITY_FULL_ERROR,
+      ended,
       waiverRequired,
       error,
     };
@@ -389,7 +413,7 @@ export default function ActivityFeed({
   const feedEmptyState =
     listActivities.length > 0
       ? null
-      : activities.length === 0
+      : current.length === 0
         ? userId
           ? {
               heading: "Nothing posted yet",

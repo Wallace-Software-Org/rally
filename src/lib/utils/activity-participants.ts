@@ -9,6 +9,11 @@ type ParticipantWithProfile<Profile> = {
 // reflects Full even before realtime catches up.
 export const ACTIVITY_FULL_ERROR = "This activity is full";
 
+// The exact error joinActivity returns when join_activity() refuses because the
+// activity has ended (see activity-lifecycle), and leaveActivity returns after
+// the end. Join surfaces key their ended state off it.
+export const ACTIVITY_ENDED_ERROR = "This activity has ended";
+
 // A user can appear at most once per activity (DB unique constraint), so user_id
 // is the identity key. Keeps the first occurrence, preserving order. The realtime
 // hook already dedupes its returned list; this guards the render boundary so a

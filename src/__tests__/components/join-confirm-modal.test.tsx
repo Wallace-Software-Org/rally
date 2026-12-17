@@ -182,6 +182,25 @@ describe("first-time modal", () => {
     expect(onJoin).toHaveBeenCalledTimes(1);
   });
 
+  it("closes on an 'ended' answer (the surface shows its ended state)", async () => {
+    const onJoin = vi.fn(() =>
+      Promise.resolve({
+        ok: false,
+        full: false,
+        ended: true,
+        error: "This activity has ended",
+      }),
+    );
+    const { onClose } = renderModal({ waiverAccepted: false, onJoin });
+
+    fireEvent.click(checkbox());
+    fireEvent.change(initialsInput(), { target: { value: "WP" } });
+    fireEvent.click(joinButton());
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("shows a join failure inline and stays open", async () => {
     const onJoin = vi.fn(() =>
       Promise.resolve({

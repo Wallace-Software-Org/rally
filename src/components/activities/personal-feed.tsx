@@ -5,7 +5,12 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { ActivityWithParticipants, JoinResult } from "@/types";
 import { joinActivity, leaveActivity } from "@/lib/actions/activities";
-import { ACTIVITY_FULL_ERROR } from "@/lib/utils/activity-participants";
+import {
+  ACTIVITY_ENDED_ERROR,
+  ACTIVITY_FULL_ERROR,
+} from "@/lib/utils/activity-participants";
+import { getActivityPhase } from "@/lib/utils/activity-lifecycle";
+import { useNow } from "@/hooks/use-now";
 import MapPreviewCard from "@/components/map/map-preview-card";
 import { ActivityCardDesktop } from "@/components/activities/activity-card";
 import HostStrip, { type HostSummary } from "@/components/activities/host-strip";
@@ -50,10 +55,19 @@ export default function PersonalFeed({
 
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
 
-  const visible = useMemo(() => {
-    if (!userId) return activities;
+  // Ended activities drop off on the client too, without a reload: the server
+  // query already excludes them, and useNow() ticks so one that ends while
+  // the page is open disappears on the next tick.
+  const clock = useNow();
+  const current = useMemo(
+    () => activities.filter((a) => getActivityPhase(a, clock) !== "ended"),
+    [activities, clock],
+  );
 
-    return activities.map((activity) => {
+  const visible = useMemo(() => {
+    if (!userId) return current;
+
+    return current.map((activity) => {
       const hasUserParticipant = activity.participants.some(
         (participant) => participant.user_id === userId,
       );
@@ -77,7 +91,7 @@ export default function PersonalFeed({
             ),
       };
     });
-  }, [activities, joined, userId]);
+  }, [current, joined, userId]);
 
   const emptyMessage = `${host.full_name} has no upcoming activities`;
 
@@ -154,9 +168,15 @@ export default function PersonalFeed({
       return next;
     });
 
+    const ended = error === ACTIVITY_ENDED_ERROR;
+    // Ended: the refresh re-seeds the feed from the not-ended query, which
+    // drops the card.
+    if (ended) router.refresh();
+
     return {
       ok: !error,
       full: error === ACTIVITY_FULL_ERROR,
+      ended,
       waiverRequired,
       error,
     };

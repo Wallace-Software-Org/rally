@@ -19,9 +19,12 @@ import {
   CardShell,
   CancelledCard,
   ActivitySection,
-  formatCardMeta,
   metaLine,
 } from "@/components/profile/activity-card-parts";
+import { formatCardMeta } from "@/lib/utils/format-time";
+import HappeningNowTag from "@/components/ui/happening-now-tag";
+import { useNow } from "@/hooks/use-now";
+import { getActivityPhase } from "@/lib/utils/activity-lifecycle";
 import { getSiteUrl } from "@/lib/utils/site-url";
 import { isIOSDevice } from "@/lib/utils/platform";
 import { COPY_FEEDBACK_MS } from "@/lib/brand";
@@ -96,6 +99,7 @@ function UpcomingCard({
 
   const [showShareModal, setShowShareModal] = useState(false);
   const [copied, setCopied] = useState(false);
+  const live = getActivityPhase(activity, useNow()) === "live";
 
   const others = joinedCount(participants, hostId);
   const isPrivate = activity.visibility === "private";
@@ -181,6 +185,7 @@ function UpcomingCard({
         <div className="flex flex-col gap-1.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <ActivityPill sport={activity.sport} />
+            {live && <HappeningNowTag />}
             {isPrivate && (
               <span className="tag-private text-[11px] font-semibold px-2 py-0.5 rounded-full">
                 Private
@@ -208,7 +213,7 @@ function UpcomingCard({
 
       {/* Row 2: meta + (desktop) description */}
       <div className="flex flex-col gap-1">
-        <p className="text-xs text-brand-muted">{metaLine(activity, true)}</p>
+        <p className="text-xs text-brand-muted">{metaLine(activity, true, live)}</p>
         {activity.description && (
           <p className="hidden md:block text-xs text-brand-muted line-clamp-1">
             {activity.description}
@@ -301,7 +306,8 @@ export default function HostingManager({
   const visible = isOwner
     ? activities
     : activities.filter((a) => !isCancelled(a));
-  const { upcoming, past } = splitActivitiesByTime(visible);
+  const now = useNow();
+  const { upcoming, past } = splitActivitiesByTime(visible, now);
 
   if (upcoming.length === 0 && past.length === 0) {
     return isOwner ? (

@@ -7,6 +7,7 @@ import type { JoinResult } from "@/types";
 import { acceptWaiver } from "@/lib/actions/waivers";
 import { WAIVERS } from "@/lib/waivers";
 import { formatActivityDate } from "@/lib/utils/format-time";
+import { useNow } from "@/hooks/use-now";
 import { useParticipantWaiver } from "@/hooks/use-participant-waiver";
 import WaiverAgreement from "@/components/activities/waiver-agreement";
 
@@ -70,7 +71,9 @@ export default function JoinConfirmModal({
       setFirstTime(true);
       return justAccepted ? WAIVER_NOT_RECORDED : null;
     }
-    if (result.ok || result.full) {
+    // Ended: same as Full, the surface has already switched to its ended
+    // state and refreshes, so just close.
+    if (result.ok || result.full || result.ended) {
       onClose();
       return null;
     }
@@ -92,9 +95,10 @@ export default function JoinConfirmModal({
     return runJoin(true);
   }
 
+  const now = useNow();
   let when = "Date and time not set";
   if (activity.starts_at) {
-    const { time, date } = formatActivityDate(activity.starts_at);
+    const { time, date } = formatActivityDate(activity.starts_at, now);
     when = `${date} · ${time}`;
   }
 

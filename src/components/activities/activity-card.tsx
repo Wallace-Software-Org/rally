@@ -17,7 +17,13 @@ import {
   quickJoinLoginHref,
   spotsLeftText,
 } from "@/lib/utils/activity-participants";
-import { formatActivityDate } from "@/lib/utils/format-time";
+import { formatActivityDate, formatUntil } from "@/lib/utils/format-time";
+import {
+  effectiveEndsAt,
+  getActivityPhase,
+} from "@/lib/utils/activity-lifecycle";
+import { useNow } from "@/hooks/use-now";
+import HappeningNowTag from "@/components/ui/happening-now-tag";
 import Avatar from "@/components/ui/avatar";
 import { shouldBlurAvatarForViewer } from "@/lib/utils/avatar";
 import ActivityPill from "@/components/ui/activity-pill";
@@ -73,8 +79,9 @@ function getAvatarParticipants(
 
 // ── CardAction ────────────────────────────────────────────────────────────────
 // Shared CTA pill used by both card variants. Priority order:
+//   host → null  |  ended → Ended  |
 //   logged-out → Join (starts sign in via Google, then opens the join modal)  |
-//   host → null  |  joined → Going ✓  |  full → Full  |  → Join
+//   joined → Going ✓  |  full → Full  |  → Join
 
 function CardAction({
   activity,
@@ -85,17 +92,29 @@ function CardAction({
   spotsLeft,
   router,
   showJoinAction = true,
+  ended = false,
 }: Omit<CardProps, "onJoin"> & {
   onJoin: () => void;
   spotsLeft: number | null;
   router: ReturnType<typeof useRouter>;
   showJoinAction?: boolean;
+  // Past its end (see activity-lifecycle): joining is closed.
+  ended?: boolean;
 }) {
   const pill =
     "w-20 h-9 flex items-center justify-center rounded-full text-xs font-semibold";
 
   if (!showJoinAction && userId !== activity.creator_id) {
     return null;
+  }
+
+  if (userId === activity.creator_id) {
+    // Host indicator lives in the top-left tag row (see CardTags).
+    return null;
+  }
+
+  if (ended) {
+    return <span className="text-sm text-brand-muted font-medium">Ended</span>;
   }
 
   if (userId === null) {
@@ -113,12 +132,6 @@ function CardAction({
         Join
       </button>
     );
-  }
-
-  if (userId === activity.creator_id) {
-    // Host indicator now lives in the top-left tag row (see CardTags), so the
-    // CTA area shows nothing for the host.
-    return null;
   }
 
   if (isJoined) {
@@ -267,6 +280,15 @@ export function ActivityCardDesktop({
   // not a latch (see useForcedFull): it releases once the live count confirms
   // fullness, so a later leave reopens the card.
   const [forcedFull, setForcedFull] = useForcedFull(participantCount, max);
+  // Lifecycle (see activity-lifecycle). useNow() matches the server on the
+  // first render, then ticks, so the card flips to live without a reload.
+  // forcedEnded bridges an 'ended' join answer until the refresh drops the card.
+  const now = useNow();
+  const phase = getActivityPhase(activity, now);
+  const [forcedEnded, setForcedEnded] = useState(false);
+  const ended = forcedEnded || phase === "ended";
+  const live = !ended && phase === "live";
+  const endsAt = effectiveEndsAt(activity);
   const isFull = max !== null && (forcedFull || participantCount >= max);
   const spotsLeft = max === null ? null : isFull ? 0 : max - participantCount;
   const displayCount = isFull && max !== null ? max : participantCount;
@@ -275,6 +297,11 @@ export function ActivityCardDesktop({
   // what it was before the modal existed.
   async function handleJoin(): Promise<JoinResult> {
     const result = await onJoin();
+    if (result.ended) {
+      // The parent feed refreshes, which drops the card; until then it reads
+      // Ended and the modal closes.
+      setForcedEnded(true);
+    }
     if (result.full) {
       setForcedFull(true);
       // Re-seed from the server snapshot (which includes the winner's row) so
@@ -285,7 +312,7 @@ export function ActivityCardDesktop({
   }
 
   const avatarParticipants = getAvatarParticipants(activity, liveParticipants);
-  const { time, date } = formatActivityDate(activity.starts_at);
+  const { time, date } = formatActivityDate(activity.starts_at, now);
 
   const cardClass = `h-full rounded-xl px-4 py-5 flex flex-col gap-1 transition-colors duration-200 border ${
     isActive
@@ -301,12 +328,23 @@ export function ActivityCardDesktop({
           userId={userId}
           isParticipant={isJoinedLive}
         />
-        <div className="flex flex-col items-end shrink-0">
-          <span className="text-sm xl:text-xs font-medium text-brand-text leading-tight">
-            {time}
-          </span>
-          <span className="text-sm xl:text-xs text-brand-muted leading-tight">{date}</span>
-        </div>
+        {live && endsAt ? (
+          // Live: the tag takes the time label's place, and the line under it
+          // reads "until {end}".
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <HappeningNowTag />
+            <span className="text-sm xl:text-xs text-brand-muted leading-tight">
+              {formatUntil(endsAt)}
+            </span>
+          </div>
+        ) : (
+          <div className="flex flex-col items-end shrink-0">
+            <span className="text-sm xl:text-xs font-medium text-brand-text leading-tight">
+              {time}
+            </span>
+            <span className="text-sm xl:text-xs text-brand-muted leading-tight">{date}</span>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -365,6 +403,7 @@ export function ActivityCardDesktop({
           spotsLeft={spotsLeft}
           router={router}
           showJoinAction={showDetails}
+          ended={ended}
         />
       </div>
     </>
@@ -374,7 +413,7 @@ export function ActivityCardDesktop({
   // div, and clicks or Enter inside the modal must not reach its handlers.
   const joinModal = (
     <AnimatePresence>
-      {showJoinModal && !isJoinedLive && (
+      {showJoinModal && !isJoinedLive && !ended && (
         <JoinConfirmModal
           activity={activity}
           waiverAccepted={participantWaiverAccepted}

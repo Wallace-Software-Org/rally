@@ -113,6 +113,8 @@ export type HostedActivity = {
   location_name: string;
   skill_level: string | null;
   starts_at: string;
+  // null means starts_at + 1 hour (see activity-lifecycle).
+  ends_at: string | null;
   max_participants: number | null;
   visibility: Visibility;
   status: string; // 'open' | 'cancelled'
@@ -156,6 +158,8 @@ export type ActivityDetail = {
   external_link?: string | null;
   location_name: string;
   starts_at: string | null;
+  // null means starts_at + 1 hour (see activity-lifecycle).
+  ends_at: string | null;
   max_participants: number | null;
   skill_level: string | null;
   lat: number | null;
@@ -176,6 +180,9 @@ export type ActivityDetail = {
 export type JoinResult = {
   ok: boolean;
   full: boolean;
+  // The activity has ended (join_activity() returned 'ended'): the surface
+  // closes the modal, shows its ended state, and refreshes.
+  ended?: boolean;
   waiverRequired?: boolean;
   error?: string | null;
 };

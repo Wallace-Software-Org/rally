@@ -34,6 +34,9 @@ function buildInitialData(params: {
     max_participants: parseNumber(firstValue(params.max_participants)),
     external_link: firstValue(params.external_link),
     starts_at: firstValue(params.starts_at) || null,
+    // Repeat passes the next occurrence's end, so the form keeps the source's
+    // duration.
+    ends_at: firstValue(params.ends_at) || null,
     lat: parseNumber(firstValue(params.lat)),
     lng: parseNumber(firstValue(params.lng)),
   };

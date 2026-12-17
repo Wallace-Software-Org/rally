@@ -16,9 +16,12 @@ import {
   CardShell,
   CancelledCard,
   ActivitySection,
-  formatCardMeta,
   metaLine,
 } from "@/components/profile/activity-card-parts";
+import { formatCardMeta } from "@/lib/utils/format-time";
+import HappeningNowTag from "@/components/ui/happening-now-tag";
+import { useNow } from "@/hooks/use-now";
+import { getActivityPhase } from "@/lib/utils/activity-lifecycle";
 import { getInitials } from "@/lib/utils/avatar";
 import { leaveActivity } from "@/lib/actions/activities";
 import { useRealtimeParticipants } from "@/hooks/use-realtime-participants";
@@ -91,6 +94,7 @@ function UpcomingCard({
   const [left, setLeft] = useState(false);
 
   const isPrivate = activity.visibility === "private";
+  const live = getActivityPhase(activity, useNow()) === "live";
   const line = capacityLine(participantCount, activity.max_participants);
 
   async function handleLeave() {
@@ -115,6 +119,7 @@ function UpcomingCard({
         <div className="flex flex-col gap-1.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <ActivityPill sport={activity.sport} />
+            {live && <HappeningNowTag />}
             {isPrivate && (
               <span className="tag-private text-[11px] font-semibold px-2 py-0.5 rounded-full">
                 Private
@@ -142,7 +147,7 @@ function UpcomingCard({
 
       {/* Row 2: meta + host + (md) description */}
       <div className="flex flex-col gap-1.5">
-        <p className="text-xs text-brand-muted">{metaLine(activity, true)}</p>
+        <p className="text-xs text-brand-muted">{metaLine(activity, true, live)}</p>
         <HostLine host={activity.host} />
         {activity.description && (
           <p className="hidden md:block text-xs text-brand-muted line-clamp-1">
@@ -233,7 +238,8 @@ export default function AttendingManager({
   const visible = isOwner
     ? activities
     : activities.filter((a) => !isCancelled(a));
-  const { upcoming, past } = splitActivitiesByTime(visible);
+  const now = useNow();
+  const { upcoming, past } = splitActivitiesByTime(visible, now);
 
   if (upcoming.length === 0 && past.length === 0) {
     return isOwner ? (

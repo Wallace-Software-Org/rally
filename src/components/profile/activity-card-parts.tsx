@@ -3,6 +3,8 @@ import type { HostParticipant } from "@/types";
 import ActivityPill from "@/components/ui/activity-pill";
 import Avatar from "@/components/ui/avatar";
 import { dedupeByUserId } from "@/lib/utils/activity-participants";
+import { effectiveEndsAt } from "@/lib/utils/activity-lifecycle";
+import { formatCardMeta, formatUntil } from "@/lib/utils/format-time";
 
 // Shared presentation used by the Hosting and Attending management cards.
 
@@ -117,41 +119,23 @@ export function CancelledCard({
   );
 }
 
-export function formatCardMeta(startsAt: string): {
-  date: string;
-  time: string;
-} {
-  const d = new Date(startsAt);
-  return {
-    date: d.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    }),
-    time: d.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    }),
-  };
-}
-
-// "date · time · location · skill level", skipping any missing parts.
+// "date · time · location · skill level", skipping any missing parts. While
+// the activity is live, the date and time give way to "until {end}" (the card
+// shows the Happening now tag in place of the time label).
 export function metaLine(
   activity: {
     starts_at: string;
+    ends_at?: string | null;
     location_name: string;
     skill_level: string | null;
   },
   withTime: boolean,
+  live = false,
 ): string {
   const { date, time } = formatCardMeta(activity.starts_at);
-  return [
-    date,
-    withTime ? time : null,
-    activity.location_name || null,
-    activity.skill_level || null,
-  ]
+  const endsAt = live ? effectiveEndsAt(activity) : null;
+  const when = endsAt ? [formatUntil(endsAt)] : [date, withTime ? time : null];
+  return [...when, activity.location_name || null, activity.skill_level || null]
     .filter(Boolean)
     .join(" · ");
 }

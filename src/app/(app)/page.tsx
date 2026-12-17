@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getActivities } from "@/lib/queries/activities";
 import { hasAcceptedWaiver } from "@/lib/queries/waivers";
 import ActivityFeed from "@/components/activities/activity-feed";
+import NowProvider from "@/components/ui/now-provider";
+import { requestNow } from "@/lib/utils/activity-lifecycle";
 import { profileSportKeys } from "@/lib/utils/sport-config";
 
 // profiles.lat/lng are column-restricted to the row's own owner (see
@@ -33,9 +35,13 @@ export default async function HomePage() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // One "now" per request, shared by the not-ended query filter and the client
+  // render (see NowProvider), so both agree on what is live or ended.
+  const now = requestNow();
+
   const [activities, sportsResult, coords, participantWaiverAccepted] =
     await Promise.all([
-      getActivities(),
+      getActivities(now),
       user
         ? supabase.from("profiles").select("sports").eq("id", user.id).single()
         : Promise.resolve({ data: null }),
@@ -50,6 +56,7 @@ export default async function HomePage() {
   // static optimization of this page won't bail on the whole tree.
   return (
     <Suspense>
+      <NowProvider now={now}>
       <ActivityFeed
         activities={activities}
         userId={user?.id ?? null}
@@ -60,6 +67,7 @@ export default async function HomePage() {
         profileLat={coords?.lat ?? null}
         profileLng={coords?.lng ?? null}
       />
+      </NowProvider>
     </Suspense>
   );
 }
