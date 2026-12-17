@@ -3,12 +3,10 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   uploadAvatar,
   updateProfile,
   checkUsername,
-  signOut,
 } from "@/lib/actions/profiles";
 import { USERNAME_RE, usernameHint } from "@/lib/utils/username";
 import { CITY_MAX } from "@/lib/utils/profile-validation";
@@ -17,6 +15,7 @@ import { SPORTS_LIST, getSportLabel } from "@/lib/utils/sport-config";
 import ProfileLinkField from "@/components/profile/profile-link-field";
 import Toggle from "@/components/ui/toggle";
 import { CameraIcon, InstagramIcon } from "@/components/ui/icons";
+import { COPY_FEEDBACK_MS } from "@/lib/brand";
 import type { UsernameStatus } from "@/types";
 
 const ACTIVITY_ITEMS = SPORTS_LIST.filter((s) => s !== "All");
@@ -49,6 +48,12 @@ const inputCls =
 // waiting and clears "Uploading...".
 export const AVATAR_UPLOAD_TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_ERROR = "avatar-upload-timeout";
+
+function sameSet(a: string[], b: string[]): boolean {
+  const setA = new Set(a);
+  const setB = new Set(b);
+  return setA.size === setB.size && [...setA].every((x) => setB.has(x));
+}
 
 export default function EditProfileForm({
   profile,
@@ -147,23 +152,17 @@ export default function EditProfileForm({
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // "Photo updated" confirmation in the avatar status slot, cleared after
+  // COPY_FEEDBACK_MS, when another upload starts, or on unmount.
+  const [photoSaved, setPhotoSaved] = useState(false);
+  const photoSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (photoSavedTimerRef.current) clearTimeout(photoSavedTimerRef.current);
+    },
+    [],
+  );
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [signOutConfirm, setSignOutConfirm] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    const { error } = await signOut();
-    if (!error) {
-      // Land on the feed in its logged-out state. refresh() clears the cached
-      // server components so no stale signed-in UI carries over.
-      router.push("/");
-      router.refresh();
-    } else {
-      setSigningOut(false);
-    }
-  }
-
   // Phone photos arrive at several megabytes, over the server action body limit,
   // which rejects the request before any server-side check can answer. Resize in
   // the browser first, and clear the uploading state in every path so the button
@@ -173,6 +172,8 @@ export default function EditProfileForm({
     const file = input.files?.[0];
     if (!file) return;
 
+    if (photoSavedTimerRef.current) clearTimeout(photoSavedTimerRef.current);
+    setPhotoSaved(false);
     setUploadError(null);
     setUploading(true);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -195,6 +196,11 @@ export default function EditProfileForm({
       } else if (url) {
         // Each upload has its own URL, so the preview shows the new photo.
         setPreviewUrl(url);
+        setPhotoSaved(true);
+        photoSavedTimerRef.current = setTimeout(
+          () => setPhotoSaved(false),
+          COPY_FEEDBACK_MS,
+        );
       }
     } catch (err) {
       console.error(err);
@@ -210,7 +216,20 @@ export default function EditProfileForm({
     }
   }
 
-  const canSave = usernameStatus === "available";
+  // Save stays off until a field differs from what the form loaded with, so
+  // reverting an edit turns it back off. The avatar saves on its own and is
+  // not part of this.
+  const isDirty =
+    fullName.trim() !== (profile.full_name ?? "").trim() ||
+    username.trim() !== initialUsername.trim() ||
+    city.trim() !== (profile.city ?? "").trim() ||
+    bio.trim() !== (profile.bio ?? "").trim() ||
+    instagramHandle.trim() !==
+      (profile.instagram_handle ?? "").replace(/^@/, "").trim() ||
+    !sameSet(sports, profile.sports ?? []) ||
+    notificationEmails !== profile.notification_emails;
+
+  const canSave = isDirty && usernameStatus === "available";
 
   async function handleSave() {
     if (submitting || !canSave) return;
@@ -285,10 +304,33 @@ export default function EditProfileForm({
                 <CameraIcon />
               </button>
             </div>
-            {uploading && (
-              <p className="text-xs text-brand-muted">Uploading...</p>
-            )}
-            {uploadError && <p className="field-error">{uploadError}</p>}
+            {/* Always mounted and one line tall, so the form below never
+                shifts when an upload starts or ends. leading-5 keeps the
+                uploading text and the 14px error on the same line height.
+                Short statuses sit centered in a w-24 slot, exactly under the
+                avatar (the parent is items-start, so the slot starts where
+                the avatar does). nowrap keeps them on one line; both are
+                narrower than 96px, and any overflow would run right, never
+                past the form's left edge. Errors are longer, so the slot goes
+                full width and start-aligned for them. Only the width changes,
+                so the reserved height holds in every state. */}
+            <p
+              data-testid="avatar-status"
+              aria-live="polite"
+              className={`min-h-5 text-xs leading-5 ${
+                uploadError && !uploading
+                  ? "w-full text-left"
+                  : "w-24 text-center whitespace-nowrap"
+              }`}
+            >
+              {uploading ? (
+                <span className="text-brand-muted">Uploading...</span>
+              ) : uploadError ? (
+                <span className="field-error">{uploadError}</span>
+              ) : photoSaved ? (
+                <span className="text-brand-muted">Photo updated</span>
+              ) : null}
+            </p>
             <input
               ref={fileInputRef}
               type="file"
@@ -446,43 +488,10 @@ export default function EditProfileForm({
           <button
             onClick={handleSave}
             disabled={submitting || !canSave}
-            className="w-full rounded-xl bg-brand-teal text-white text-sm font-semibold py-3.5 hover:bg-brand-teal-hover active:bg-brand-teal-active transition-colors duration-200 disabled:opacity-40"
+            className="w-full rounded-xl bg-brand-teal text-white text-sm font-semibold py-3.5 enabled:hover:bg-brand-teal-hover enabled:active:bg-brand-teal-active transition-colors duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {submitting ? "Saving..." : "Save changes"}
           </button>
-
-          <div className="mt-2 border-t-[0.5px] border-brand-border pt-2" />
-
-          {/* Sign out */}
-          <div className="flex flex-col gap-2 pt-2 mb-2">
-            <button
-              onClick={() =>
-                signOutConfirm ? handleSignOut() : setSignOutConfirm(true)
-              }
-              disabled={signingOut}
-              className="w-full flex items-center justify-center rounded-xl text-sm font-semibold py-3.5 border border-brand-danger text-brand-danger hover:bg-brand-danger/10 transition-colors duration-200 disabled:opacity-40"
-            >
-              {signingOut
-                ? "Signing out..."
-                : signOutConfirm
-                  ? "Confirm sign out?"
-                  : "Sign out"}
-            </button>
-            <AnimatePresence initial={false}>
-              {signOutConfirm && !signingOut && (
-                <motion.button
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 16 }}
-                  transition={{ duration: 0.2 }}
-                  onClick={() => setSignOutConfirm(false)}
-                  className="w-full flex items-center justify-center text-sm text-brand-muted py-1 hover:text-brand-text transition-colors duration-200"
-                >
-                  Cancel
-                </motion.button>
-              )}
-            </AnimatePresence>
-          </div>
         </div>
       </div>
     </div>
