@@ -98,6 +98,44 @@ describe("ActivityForm End time", () => {
     expect(endTrigger()).toHaveTextContent("10:30 AM");
   });
 
+  it("caps the prefilled end at 11:59 PM for a late start, with no error", () => {
+    render(<ActivityForm mode="new" onSubmit={vi.fn()} />);
+    pickSlot(startTrigger(), "11:30 PM");
+    expect(endTrigger()).toHaveTextContent("11:59 PM");
+    expect(
+      screen.queryByText("End time must be after start time."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("caps the end at 11:59 PM when a moved start would pass midnight", () => {
+    render(<ActivityForm mode="new" onSubmit={vi.fn()} />);
+    pickSlot(startTrigger(), "9:00 PM");
+    pickSlot(endTrigger(), "11:00 PM"); // 2 hours
+    pickSlot(startTrigger(), "11:00 PM");
+    expect(endTrigger()).toHaveTextContent("11:59 PM");
+    expect(
+      screen.queryByText("End time must be after start time."),
+    ).not.toBeInTheDocument();
+    // The 2 hour duration is kept, so moving the start back restores it.
+    pickSlot(startTrigger(), "8:00 PM");
+    expect(endTrigger()).toHaveTextContent("10:00 PM");
+  });
+
+  it("shows the error for a start of 11:59 PM, which leaves no valid end", () => {
+    const lastMinute = new Date(2027, 2, 10, 23, 59).toISOString();
+    render(
+      <ActivityForm
+        mode="edit"
+        initialData={{ id: "a1", starts_at: lastMinute, ends_at: null }}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(endTrigger()).toHaveTextContent("11:59 PM");
+    expect(
+      screen.getByText("End time must be after start time."),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     ["before", "8:00 AM"],
     ["equal to", "9:00 AM"],

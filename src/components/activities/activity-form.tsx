@@ -15,7 +15,7 @@ import { LEGAL_CONTACT_EMAIL } from "@/lib/legal";
 import DatePicker from "@/components/ui/date-picker";
 import TimePicker from "@/components/ui/time-picker";
 import {
-  addMinutesToTime,
+  autoEndTime,
   endTimeError,
   timeToMinutes,
 } from "@/lib/utils/activity-validation";
@@ -260,7 +260,7 @@ export default function ActivityForm({
   );
   const [durationMin, setDurationMin] = useState(initialDurationMin);
   const [endTime, setEndTime] = useState(
-    startsAtParts.time ? addMinutesToTime(startsAtParts.time, initialDurationMin) : "",
+    startsAtParts.time ? autoEndTime(startsAtParts.time, initialDurationMin) : "",
   );
   const [visibility, setVisibility] = useState<"public" | "private">(
     initialData.visibility ?? "public",
@@ -321,10 +321,11 @@ export default function ActivityForm({
   }
 
   // Moving the start moves the end with it, keeping the current duration (a
-  // user-set 2 hours stays 2 hours).
+  // user-set 2 hours stays 2 hours), capped at 11:59 PM on a late start. The
+  // duration itself is kept, so moving the start back earlier restores it.
   function changeStartTime(value: string) {
     setTime(value);
-    setEndTime(addMinutesToTime(value, durationMin));
+    setEndTime(autoEndTime(value, durationMin));
   }
 
   function changeEndTime(value: string) {

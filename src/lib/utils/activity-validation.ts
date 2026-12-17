@@ -23,11 +23,18 @@ export function timeToMinutes(value: string): number {
   return h * 60 + m;
 }
 
-// Add minutes to an "HH:MM" value, wrapping past midnight. A wrapped end lands
-// before the start and is then reported by endTimeError, since an end time is
-// always on the start's date.
-export function addMinutesToTime(value: string, minutes: number): string {
-  const total = (((timeToMinutes(value) + minutes) % 1440) + 1440) % 1440;
+// Latest end time on the start's date.
+export const LAST_END_TIME = "23:59";
+
+// The end time the form fills in by itself (prefill, or following a moved
+// start): start + duration, capped at 11:59 PM when that would pass midnight,
+// since an end is always on the start's date. Capping instead of wrapping means
+// the app never produces "End time must be after start time." on its own; only
+// an end the user picks can. A start of 11:59 PM leaves no valid end, so the
+// cap equals the start and endTimeError reports it.
+export function autoEndTime(startTime: string, durationMinutes: number): string {
+  const total = timeToMinutes(startTime) + durationMinutes;
+  if (total > timeToMinutes(LAST_END_TIME)) return LAST_END_TIME;
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
