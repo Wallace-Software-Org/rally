@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { SPORTS_LIST, getSportLabel } from "@/lib/utils/sport-config";
 import { createProfile } from "./actions";
 import { Logo } from "@/components/ui/logo";
+import InstagramHandleInput from "@/components/profile/instagram-handle-input";
 
 const ACTIVITY_ITEMS = SPORTS_LIST.filter((s) => s !== "All");
 
@@ -233,14 +234,14 @@ export default function OnboardingFlow({
                       (optional)
                     </span>
                   </label>
-                  <input
+                  {/* Same field as Edit profile: fixed "@" prefix, @ and
+                      spaces stripped. Onboarding's own field-base look; the
+                      component sets the left padding. */}
+                  <InstagramHandleInput
                     id="instagram-handle"
                     value={instagram}
-                    onChange={(e) =>
-                      setInstagram(e.target.value.replace(/^@/, ""))
-                    }
-                    placeholder="@yourhandle"
-                    className={inputCls}
+                    onChange={setInstagram}
+                    className="field-base pr-4 py-3 text-base xl:text-sm text-brand-text transition"
                   />
                   <p className="text-xs text-brand-muted">
                     So people can find you after activities.

@@ -176,6 +176,22 @@ describe("EditProfileForm Instagram copy", () => {
     // The fixed "@" prefix plus this placeholder reads "@yourhandle".
     expect(screen.getByPlaceholderText("yourhandle")).toBeInTheDocument();
   });
+
+  it("keeps its teal-bordered look and strips @ and spaces as before", () => {
+    render(
+      <EditProfileForm
+        profile={{ ...baseProfile, instagram_handle: "@wallace" }}
+        profileUrlPrefix={PREFIX}
+      />,
+    );
+    const ig = screen.getByPlaceholderText("yourhandle");
+    // A stored leading @ is dropped on load.
+    expect(ig).toHaveValue("wallace");
+    expect(ig).toHaveClass("border-brand-teal", "pl-7", "pr-4");
+    expect(ig.parentElement).toHaveTextContent("@");
+    fireEvent.change(ig, { target: { value: "@new handle" } });
+    expect(ig).toHaveValue("newhandle");
+  });
 });
 
 function editCity(value: string) {

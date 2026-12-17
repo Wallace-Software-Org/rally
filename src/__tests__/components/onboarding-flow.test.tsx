@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/(auth)/onboarding/actions", () => ({ createProfile: vi.fn() }));
 
 import OnboardingFlow from "@/app/(auth)/onboarding/onboarding-flow";
+import { createProfile } from "@/app/(auth)/onboarding/actions";
 
 function renderFlow(defaultName = "Jane Smith") {
   return render(<OnboardingFlow defaultName={defaultName} redirectTo="/" />);
@@ -50,8 +51,12 @@ describe("OnboardingFlow copy", () => {
     fireEvent.click(continueBtn());
 
     const ig = screen.getByLabelText(/Instagram handle/);
-    expect(ig.closest("div")).toHaveTextContent("Instagram handle (optional)");
-    expect(ig).toHaveAttribute("placeholder", "@yourhandle");
+    expect(screen.getByText(/^Instagram handle/).closest("label")).toHaveTextContent(
+      "Instagram handle (optional)",
+    );
+    // Same field as Edit profile: fixed "@" prefix, so the placeholder has none.
+    expect(ig).toHaveAttribute("placeholder", "yourhandle");
+    expect(ig.parentElement).toHaveTextContent("@");
     expect(
       screen.getByText("So people can find you after activities."),
     ).toBeInTheDocument();
@@ -60,5 +65,41 @@ describe("OnboardingFlow copy", () => {
         "Your level, what you're training for, or just who you are.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("OnboardingFlow Instagram handle", () => {
+  function toStep3() {
+    renderFlow();
+    fireEvent.click(continueBtn());
+    fireEvent.click(screen.getByRole("button", { name: "Running" }));
+    fireEvent.click(continueBtn());
+    return screen.getByLabelText(/Instagram handle/);
+  }
+
+  it("shows a fixed @ prefix with placeholder yourhandle", () => {
+    const ig = toStep3();
+    const prefix = Array.from(ig.parentElement!.children).find(
+      (el) => el !== ig && el.textContent === "@",
+    );
+    expect(prefix).toBeDefined();
+    expect(prefix).toHaveClass("text-brand-muted");
+    expect(ig).toHaveAttribute("placeholder", "yourhandle");
+  });
+
+  it('strips @ and spaces, so typing "@me" stores "me"', async () => {
+    vi.mocked(createProfile).mockResolvedValue({ error: undefined } as never);
+    const ig = toStep3();
+    fireEvent.change(ig, { target: { value: "@me" } });
+    expect(ig).toHaveValue("me");
+    fireEvent.change(ig, { target: { value: " @m e " } });
+    expect(ig).toHaveValue("me");
+
+    fireEvent.click(screen.getByRole("button", { name: "Start using Rally" }));
+    await waitFor(() =>
+      expect(createProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ instagram_handle: "me" }),
+      ),
+    );
   });
 });

@@ -13,6 +13,7 @@ import { CITY_MAX } from "@/lib/utils/profile-validation";
 import { resizeImageForUpload } from "@/lib/utils/image-resize";
 import { SPORTS_LIST, getSportLabel } from "@/lib/utils/sport-config";
 import ProfileLinkField from "@/components/profile/profile-link-field";
+import InstagramHandleInput from "@/components/profile/instagram-handle-input";
 import Toggle from "@/components/ui/toggle";
 import { CameraIcon, InstagramIcon } from "@/components/ui/icons";
 import { COPY_FEEDBACK_MS } from "@/lib/brand";
@@ -441,20 +442,11 @@ export default function EditProfileForm({
               Instagram handle{" "}
               <span className="text-brand-muted font-normal">(optional)</span>
             </label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-brand-muted select-none">
-                @
-              </span>
-              <input
-                type="text"
-                value={instagramHandle}
-                onChange={(e) =>
-                  setInstagramHandle(e.target.value.replace(/[@\s]/g, ""))
-                }
-                placeholder="yourhandle"
-                className="autofill-brand autofill-ring w-full rounded-xl border border-brand-teal bg-brand-input pl-7 pr-4 py-3 text-base xl:text-sm text-brand-text placeholder:text-brand-muted focus:outline-none focus:ring-[1.5px] focus:ring-brand-teal"
-              />
-            </div>
+            <InstagramHandleInput
+              value={instagramHandle}
+              onChange={setInstagramHandle}
+              className="autofill-brand autofill-ring w-full rounded-xl border border-brand-teal bg-brand-input pr-4 py-3 text-base xl:text-sm text-brand-text placeholder:text-brand-muted focus:outline-none focus:ring-[1.5px] focus:ring-brand-teal"
+            />
             <p className="text-xs text-brand-muted">
               So people can find you after activities.
             </p>
