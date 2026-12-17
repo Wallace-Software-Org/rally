@@ -15,7 +15,7 @@ import {
   getActivityPhase,
 } from "@/lib/utils/activity-lifecycle";
 import { useNow } from "@/hooks/use-now";
-import HappeningNowTag from "@/components/ui/happening-now-tag";
+import { LiveLine } from "@/components/activities/live-time-lines";
 import EndedNotice from "@/components/activities/ended-notice";
 import ActivityPill from "@/components/ui/activity-pill";
 import { MapPinIcon } from "@/components/ui/icons";
@@ -257,14 +257,14 @@ export default function MapPreviewCard({
         </button>
 
         {/* Activity pill + time */}
-        {/* Live: the outlined pill takes the time's place (same height as the
-            activity pill, so the row never grows), and "until {end}" leads
-            the spots line below. The pill plus "until" would not fit beside a
-            long activity name in the 320px popup. */}
+        {/* Live: the shared live text (dot + "Happening now") takes the
+            time's place on the same line, and "until {end}" leads the spots
+            line below. "Happening now · until {end}" on this line would not
+            fit beside a long activity name in the 320px popup. */}
         <div className="flex items-center gap-2 pr-8">
           <ActivityPill sport={activity.sport} />
           {live ? (
-            <HappeningNowTag />
+            <LiveLine className="text-xs" />
           ) : (
             <span className="text-xs text-brand-muted">
               {formatActivityTime(activity.starts_at, now)}

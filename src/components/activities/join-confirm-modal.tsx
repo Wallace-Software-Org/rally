@@ -8,6 +8,11 @@ import { acceptWaiver } from "@/lib/actions/waivers";
 import { WAIVERS } from "@/lib/waivers";
 import { formatActivityDate } from "@/lib/utils/format-time";
 import { useNow } from "@/hooks/use-now";
+import {
+  effectiveEndsAt,
+  getActivityPhase,
+} from "@/lib/utils/activity-lifecycle";
+import { LiveLine } from "@/components/activities/live-time-lines";
 import { useParticipantWaiver } from "@/hooks/use-participant-waiver";
 import WaiverAgreement from "@/components/activities/waiver-agreement";
 
@@ -36,6 +41,7 @@ export default function JoinConfirmModal({
   activity: {
     title: string;
     starts_at: string | null;
+    ends_at?: string | null;
     location_name: string | null;
   };
   waiverAccepted: boolean;
@@ -96,6 +102,10 @@ export default function JoinConfirmModal({
   }
 
   const now = useNow();
+  // Live: the same treatment as the cards (dot, "Happening now · until
+  // {end}") instead of a start time that has already passed.
+  const live = getActivityPhase(activity, now) === "live";
+  const endsAt = effectiveEndsAt(activity);
   let when = "Date and time not set";
   if (activity.starts_at) {
     const { time, date } = formatActivityDate(activity.starts_at, now);
@@ -154,7 +164,13 @@ export default function JoinConfirmModal({
 
             <div className="h-px bg-brand-border" />
             <div className="flex flex-col gap-1.5">
-              <p className="text-sm text-brand-text">{when}</p>
+              {live && endsAt ? (
+                <p className="flex text-sm">
+                  <LiveLine endsAt={endsAt} />
+                </p>
+              ) : (
+                <p className="text-sm text-brand-text">{when}</p>
+              )}
               {activity.location_name && (
                 <p className="text-sm text-brand-muted">
                   {activity.location_name}

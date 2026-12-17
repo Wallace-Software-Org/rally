@@ -326,3 +326,55 @@ describe("acceptance is remembered across join surfaces", () => {
     expect(screen.queryByText("Before you join")).not.toBeInTheDocument();
   });
 });
+
+describe("JoinConfirmModal — live activity", () => {
+  const minutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+  const liveActivity = {
+    ...activity,
+    starts_at: minutes(-10),
+    ends_at: minutes(50),
+  };
+
+  function renderWith(a: typeof liveActivity | typeof activity, waiverAccepted: boolean) {
+    render(
+      <JoinConfirmModal
+        activity={a}
+        waiverAccepted={waiverAccepted}
+        onJoin={vi.fn(() => Promise.resolve(joined))}
+        onClose={vi.fn()}
+      />,
+    );
+  }
+
+  beforeEach(() => resetParticipantWaiverOverride());
+
+  it("short version: shows the live line, not the start time, when live", () => {
+    renderWith(liveActivity, true);
+    const label = screen.getByText("Happening now");
+    expect(label.closest("p")).toHaveTextContent(
+      /^Happening now · until \d{1,2}:\d{2} (AM|PM)$/,
+    );
+    expect(label.closest("p")!.querySelector(".bg-brand-teal")).not.toBeNull();
+    expect(screen.queryByText(/^Today · /)).not.toBeInTheDocument();
+    expect(screen.getByText("Camelback Mountain")).toBeInTheDocument();
+  });
+
+  it("short version: keeps the date and time when upcoming", () => {
+    renderWith(activity, true);
+    expect(screen.queryByText("Happening now")).not.toBeInTheDocument();
+    expect(screen.getByText(/ · \d{1,2}:\d{2} (AM|PM)$/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["live", liveActivity],
+    ["upcoming", activity],
+  ])(
+    "first-time version (%s): no time line at all, unchanged",
+    (_label, a) => {
+      renderWith(a, false);
+      expect(screen.getByText("Before you join")).toBeInTheDocument();
+      expect(screen.queryByText("Happening now")).not.toBeInTheDocument();
+      expect(screen.queryByText(/ · \d{1,2}:\d{2} (AM|PM)$/)).not.toBeInTheDocument();
+    },
+  );
+});

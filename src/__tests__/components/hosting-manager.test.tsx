@@ -223,8 +223,12 @@ describe("HostingManager — lifecycle", () => {
       />,
     );
     expect(screen.getByText("Upcoming (1)")).toBeInTheDocument();
-    expect(screen.getByText("Happening now")).toBeInTheDocument();
-    expect(screen.getByText(/^until \d{1,2}:\d{2} (AM|PM)/)).toBeInTheDocument();
+    const label = screen.getByText("Happening now");
+    // The shared live text, not a pill.
+    expect(label.closest(".tag-teal")).toBeNull();
+    expect(label.closest("p")).toHaveTextContent(
+      /Happening now · until \d{1,2}:\d{2} (AM|PM) · Papago Park/,
+    );
   });
 
   it("does not show Happening now before the start", () => {

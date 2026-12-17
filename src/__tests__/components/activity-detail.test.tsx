@@ -1027,15 +1027,20 @@ describe("ActivityDetailView — lifecycle", () => {
   const live = { starts_at: minutes(-30), ends_at: minutes(30) };
   const ended = { starts_at: minutes(-120), ends_at: minutes(-60) };
 
-  it("shows Happening now and 'until {end}' while live, and keeps Join open", () => {
-    renderAsViewer(live);
-    // The detail page keeps the pill, now outlined (tag-teal), not solid.
-    const pills = screen.getAllByText("Happening now");
-    expect(pills.length).toBeGreaterThan(0);
-    for (const pill of pills) {
-      expect(pill).toHaveClass("tag-teal", "rounded-full");
-    }
-    expect(screen.getByText(/^until \d{1,2}:\d{2} (AM|PM)$/)).toBeInTheDocument();
+  it("shows the live row (dot in the icon slot, no pill) while live, and keeps Join open", () => {
+    const { container } = renderAsViewer(live);
+    const label = screen.getByText("Happening now");
+    // No pill: no tag or rounded-full styling on the label or around it.
+    expect(label.closest(".tag-teal")).toBeNull();
+    expect(label.closest(".rounded-full")).toBeNull();
+    // The dot sits in the calendar icon's slot, and the calendar icon is gone.
+    const row = label.closest("p")!;
+    const slot = row.querySelector("[data-live-dot-slot]")!;
+    expect(slot).not.toBeNull();
+    expect(slot.querySelector(".bg-brand-teal")).not.toBeNull();
+    expect(row.querySelector("svg")).toBeNull();
+    expect(row).toHaveTextContent(/Happening now · until \d{1,2}:\d{2} (AM|PM)$/);
+    expect(container.querySelector(".tag-teal .bg-brand-teal")).toBeNull();
     expect(
       screen.getAllByRole("button", { name: "Join activity" }).length,
     ).toBeGreaterThan(0);
@@ -1081,11 +1086,34 @@ describe("ActivityDetailView — lifecycle", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("keeps the host's Edit and Share tools once ended", () => {
+  it("keeps the host's Edit but drops the invite actions once ended", () => {
     renderAsHost(ended);
     expect(screen.getByRole("link", { name: /edit/i })).toBeInTheDocument();
     expect(
+      screen.queryByRole("button", { name: /share to story/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /copy invite link/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders no Share to Story or Copy invite link for a viewer once ended", () => {
+    renderAsViewer(ended);
+    expect(
+      screen.queryByRole("button", { name: /share to story/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /copy invite link/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("still offers the invite actions to the host before the end", () => {
+    renderAsHost();
+    expect(
       screen.getAllByRole("button", { name: /share to story/i }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: /copy invite link/i }).length,
     ).toBeGreaterThan(0);
   });
 
@@ -1116,5 +1144,20 @@ describe("ActivityDetailView — lifecycle", () => {
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(refresh).toHaveBeenCalled();
+  });
+});
+
+describe("ActivityDetailView — header", () => {
+  it("puts the mobile back button on the activity pill's row, not floating", () => {
+    const { container } = renderAsViewer();
+    const back = screen.getByRole("button", { name: "Back" });
+    const pill = screen.getByText("Pickleball");
+    // Same row: the pill's row contains the back button.
+    expect(back.parentElement).toBe(pill.parentElement);
+    expect(back.parentElement).toHaveClass("flex", "items-center");
+    // Inline, hidden at xl, never fixed; no band reserved above the header.
+    expect(back).toHaveClass("xl:hidden");
+    expect(back.className).not.toMatch(/\bfixed\b/);
+    expect(container.querySelector(".page-with-back")).toBeNull();
   });
 });

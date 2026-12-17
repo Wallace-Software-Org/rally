@@ -34,13 +34,13 @@ import {
 import { shouldBlurAvatarForViewer } from "@/lib/utils/avatar";
 import { isIOSDevice } from "@/lib/utils/platform";
 import { COPY_FEEDBACK_MS } from "@/lib/brand";
-import { formatDetailDate, formatUntil } from "@/lib/utils/format-time";
+import { formatDetailDate } from "@/lib/utils/format-time";
 import {
   effectiveEndsAt,
   getActivityPhase,
 } from "@/lib/utils/activity-lifecycle";
 import { useNow } from "@/hooks/use-now";
-import HappeningNowTag from "@/components/ui/happening-now-tag";
+import { LiveLine } from "@/components/activities/live-time-lines";
 import EndedNotice from "@/components/activities/ended-notice";
 
 function Divider() {
@@ -566,8 +566,11 @@ export default function ActivityDetailView({
     </button>
   );
 
+  // Share to Story and Copy invite link exist to bring people along, a dead
+  // end once the activity has ended, so both go for every viewer then (host
+  // included). Edit stays.
   const shareBtn = (tier: string) =>
-    userId ? (
+    userId && !ended ? (
       <button
         onClick={handleShare}
         className={`${tier} cursor-pointer w-full max-w-156 flex items-center justify-center gap-1.5 transition-colors duration-200`}
@@ -621,7 +624,7 @@ export default function ActivityDetailView({
   // Host-only, shown on all activities (public and private) so any host can
   // grab a shareable link. Uses a neutral tier to match the sibling actions.
   const copyLinkBtn = (tier: string) =>
-    isHost ? (
+    isHost && !ended ? (
       <button
         onClick={handleCopyLink}
         className={`${tier} cursor-pointer w-full max-w-156 flex items-center justify-center gap-2 transition-colors duration-200`}
@@ -687,10 +690,8 @@ export default function ActivityDetailView({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-brand-bg">
-      {/* Fixed floating back button (mobile) — overlays content, arrives via feed */}
-      <BackButton />
       {/* ── Scrollable content ───────────────────────────────────────────────── */}
-      <div className="page-with-back flex-1 overflow-y-auto px-3">
+      <div className="flex-1 overflow-y-auto px-3">
         {showPostedBanner && (
           <div className="px-4 pt-4 max-w-2xl mx-auto w-full">
             <Banner
@@ -742,7 +743,13 @@ export default function ActivityDetailView({
           <div className="flex-1 max-w-2xl mx-auto px-4 md:px-6 xl:max-w-none xl:mx-0 xl:px-0 py-6 flex flex-col gap-6">
             {/* 1. Header */}
             <div className="flex flex-col gap-3">
-              <ActivityPill sport={activity.sport} />
+              {/* Below xl the back button shares the activity pill's row
+                  (inline, not floating), so no empty band sits above the
+                  header. At xl it is hidden and the row is just the pill. */}
+              <div className="flex items-center gap-2.5">
+                <BackButton variant="inline" />
+                <ActivityPill sport={activity.sport} />
+              </div>
               {/* Edit reads as a text action beside the title it edits, sitting
                   on the title's first baseline. Same row at every width. */}
               <div className="flex items-baseline gap-2.5">
@@ -759,44 +766,44 @@ export default function ActivityDetailView({
                   </Link>
                 )}
               </div>
-              <p className="flex items-center gap-2 text-sm text-brand-muted">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 14 14"
-                  fill="none"
-                  aria-hidden="true"
-                  className="flex-none"
-                >
-                  <rect
-                    x="1"
-                    y="2"
-                    width="12"
-                    height="11"
-                    rx="1.5"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                  />
-                  <path
-                    d="M1 5h12M5 1v2M9 1v2"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                {live && endsAt ? (
-                  // Live: the tag takes the time's place; the line reads
-                  // "until {end}".
-                  <>
-                    <HappeningNowTag />
-                    <span>{formatUntil(endsAt)}</span>
-                  </>
-                ) : activity.starts_at ? (
-                  formatDetailDate(activity.starts_at)
-                ) : (
-                  "Date and time not set"
-                )}
-              </p>
+              {/* Live: the dot takes the calendar icon's slot, and the row reads
+                  "Happening now · until {end}", like the location row (icon +
+                  text). No pill. */}
+              {live && endsAt ? (
+                <p className="flex text-sm">
+                  <LiveLine endsAt={endsAt} iconSlot />
+                </p>
+              ) : (
+                <p className="flex items-center gap-2 text-sm text-brand-muted">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    aria-hidden="true"
+                    className="flex-none"
+                  >
+                    <rect
+                      x="1"
+                      y="2"
+                      width="12"
+                      height="11"
+                      rx="1.5"
+                      stroke="currentColor"
+                      strokeWidth="1.2"
+                    />
+                    <path
+                      d="M1 5h12M5 1v2M9 1v2"
+                      stroke="currentColor"
+                      strokeWidth="1.2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  {activity.starts_at
+                    ? formatDetailDate(activity.starts_at)
+                    : "Date and time not set"}
+                </p>
+              )}
               {/* Location row — xl only (map stays in right panel) */}
               {activity.location_name && (
                 <div className="hidden xl:flex">
@@ -1045,9 +1052,13 @@ export default function ActivityDetailView({
 
       {/* ── Bottom CTA bar — mobile/tablet only. The host has nothing to join,
           so their primary action here is Share to Story. ─────────────────────── */}
-      <div className="xl:hidden flex-none border-t border-brand-border bg-brand-bg p-3 flex flex-col items-center gap-2">
-        {isHost ? shareBtn("btn-tier-1") : ctaButton}
-      </div>
+      {/* An ended activity leaves the host nothing for this bar (Share to
+          Story is gone), so the bar goes with it. */}
+      {!(isHost && ended) && (
+        <div className="xl:hidden flex-none border-t border-brand-border bg-brand-bg p-3 flex flex-col items-center gap-2">
+          {isHost ? shareBtn("btn-tier-1") : ctaButton}
+        </div>
+      )}
 
       <AnimatePresence>
         {showShareModal && (

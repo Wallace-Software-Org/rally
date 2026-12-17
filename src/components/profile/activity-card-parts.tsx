@@ -4,7 +4,8 @@ import ActivityPill from "@/components/ui/activity-pill";
 import Avatar from "@/components/ui/avatar";
 import { dedupeByUserId } from "@/lib/utils/activity-participants";
 import { effectiveEndsAt } from "@/lib/utils/activity-lifecycle";
-import { formatCardMeta, formatUntil } from "@/lib/utils/format-time";
+import { formatCardMeta } from "@/lib/utils/format-time";
+import { LiveLine } from "@/components/activities/live-time-lines";
 
 // Shared presentation used by the Hosting and Attending management cards.
 
@@ -119,25 +120,53 @@ export function CancelledCard({
   );
 }
 
-// "date · time · location · skill level", skipping any missing parts. While
-// the activity is live, the date and time give way to "until {end}" (the card
-// shows the Happening now tag in place of the time label).
+// "date · time · location · skill level", skipping any missing parts.
 export function metaLine(
+  activity: {
+    starts_at: string;
+    location_name: string;
+    skill_level: string | null;
+  },
+  withTime: boolean,
+): string {
+  const { date, time } = formatCardMeta(activity.starts_at);
+  return [
+    date,
+    withTime ? time : null,
+    activity.location_name || null,
+    activity.skill_level || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+// The card's meta line. While live, the date and time give way to the shared
+// live text ("Happening now · until {end}"), followed by location and skill.
+export function CardMeta({
+  activity,
+  live,
+}: {
   activity: {
     starts_at: string;
     ends_at?: string | null;
     location_name: string;
     skill_level: string | null;
-  },
-  withTime: boolean,
-  live = false,
-): string {
-  const { date, time } = formatCardMeta(activity.starts_at);
+  };
+  live: boolean;
+}) {
   const endsAt = live ? effectiveEndsAt(activity) : null;
-  const when = endsAt ? [formatUntil(endsAt)] : [date, withTime ? time : null];
-  return [...when, activity.location_name || null, activity.skill_level || null]
+  if (!endsAt) {
+    return <p className="text-xs text-brand-muted">{metaLine(activity, true)}</p>;
+  }
+  const rest = [activity.location_name || null, activity.skill_level || null]
     .filter(Boolean)
     .join(" · ");
+  return (
+    <p className="text-xs text-brand-muted">
+      <LiveLine endsAt={endsAt} />
+      {rest && ` · ${rest}`}
+    </p>
+  );
 }
 
 // Up to 3 participant avatars, then a "+N" overflow chip.
