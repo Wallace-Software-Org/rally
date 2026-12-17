@@ -168,7 +168,7 @@ describe("EditProfileForm Instagram copy", () => {
     const label = screen.getByText(/^Instagram handle/).closest("label")!;
     expect(label).toHaveTextContent("Instagram handle (optional)");
     expect(
-      screen.getByText("So people can find you after activities."),
+      screen.getByText("Hosts use it to add you to the group chat."),
     ).toBeInTheDocument();
     expect(
       screen.queryByText("Used for your profile link and share cards"),

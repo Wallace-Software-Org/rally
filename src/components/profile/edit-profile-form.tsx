@@ -448,7 +448,7 @@ export default function EditProfileForm({
               className="autofill-brand autofill-ring w-full rounded-xl border border-brand-teal bg-brand-input pr-4 py-3 text-base xl:text-sm text-brand-text placeholder:text-brand-muted focus:outline-none focus:ring-[1.5px] focus:ring-brand-teal"
             />
             <p className="text-xs text-brand-muted">
-              So people can find you after activities.
+              Hosts use it to add you to the group chat.
             </p>
           </div>
 

@@ -244,7 +244,7 @@ export default function OnboardingFlow({
                     className="field-base pr-4 py-3 text-base xl:text-sm text-brand-text transition"
                   />
                   <p className="text-xs text-brand-muted">
-                    So people can find you after activities.
+                    Hosts use it to add you to the group chat.
                   </p>
                 </div>
               </div>

@@ -58,7 +58,7 @@ describe("OnboardingFlow copy", () => {
     expect(ig).toHaveAttribute("placeholder", "yourhandle");
     expect(ig.parentElement).toHaveTextContent("@");
     expect(
-      screen.getByText("So people can find you after activities."),
+      screen.getByText("Hosts use it to add you to the group chat."),
     ).toBeInTheDocument();
     expect(
       screen.getByPlaceholderText(
