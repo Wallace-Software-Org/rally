@@ -1,4 +1,5 @@
 import { formatUntil } from "@/lib/utils/format-time";
+import MetaIconSlot, { META_ROW_GAP } from "@/components/ui/meta-icon-slot";
 
 // The one live style (see activity-lifecycle): a small teal dot, "Happening
 // now" in brand text, and "until {end}" in muted text. No pill anywhere.
@@ -38,9 +39,9 @@ export default function LiveTimeLines({
 }
 
 // One-line version: dot, "Happening now", then " · until {end}" when endsAt is
-// given. The caller's className sets size and layout. iconSlot centers the dot
-// in a 14px box with an 8px gap, the calendar icon's footprint on the detail
-// page's date row, so "Happening now" starts where the date text does.
+// given. The caller's className sets size and layout. iconSlot puts the dot in
+// the shared MetaIconSlot with the meta row gap, so on the detail page's header
+// "Happening now" starts where the date and location texts do.
 export function LiveLine({
   endsAt,
   iconSlot = false,
@@ -52,15 +53,12 @@ export function LiveLine({
 }) {
   return (
     <span
-      className={`inline-flex items-center min-w-0 ${iconSlot ? "gap-2" : "gap-1.5"} ${className}`}
+      className={`inline-flex items-center min-w-0 ${iconSlot ? META_ROW_GAP : "gap-1.5"} ${className}`}
     >
       {iconSlot ? (
-        <span
-          data-live-dot-slot
-          className="w-3.5 h-3.5 flex items-center justify-center flex-none"
-        >
+        <MetaIconSlot>
           <LiveDot />
-        </span>
+        </MetaIconSlot>
       ) : (
         <LiveDot />
       )}

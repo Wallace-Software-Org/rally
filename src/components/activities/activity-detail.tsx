@@ -41,6 +41,7 @@ import {
 } from "@/lib/utils/activity-lifecycle";
 import { useNow } from "@/hooks/use-now";
 import { LiveLine } from "@/components/activities/live-time-lines";
+import MetaIconSlot, { META_ROW_GAP } from "@/components/ui/meta-icon-slot";
 import EndedNotice from "@/components/activities/ended-notice";
 
 function Divider() {
@@ -97,10 +98,15 @@ function LocationButton({
   locationName,
   lat,
   lng,
+  iconSlot = false,
 }: {
   locationName: string;
   lat: number | null;
   lng: number | null;
+  // Header meta row: put the pin in the shared MetaIconSlot so its text lines
+  // up with the date and Happening now rows. The mobile Location section
+  // keeps the bare pin.
+  iconSlot?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -135,12 +141,21 @@ function LocationButton({
       <div className="flex items-center gap-2 flex-wrap text-sm">
         <button
           onClick={() => setOpen((p) => !p)}
-          className="flex items-center gap-2 text-brand-muted hover:text-brand-teal transition-colors duration-200 group"
+          className={`flex items-center ${META_ROW_GAP} text-brand-muted hover:text-brand-teal transition-colors duration-200 group`}
         >
-          <MapPinIcon
-            size={12}
-            className="text-brand-teal/70 group-hover:text-brand-teal transition-colors duration-200"
-          />
+          {iconSlot ? (
+            <MetaIconSlot>
+              <MapPinIcon
+                size={12}
+                className="text-brand-teal/70 group-hover:text-brand-teal transition-colors duration-200"
+              />
+            </MetaIconSlot>
+          ) : (
+            <MapPinIcon
+              size={12}
+              className="text-brand-teal/70 group-hover:text-brand-teal transition-colors duration-200"
+            />
+          )}
           <span className="group-hover:underline">{locationName}</span>
         </button>
         <span className="text-brand-muted/50 select-none">·</span>
@@ -750,70 +765,79 @@ export default function ActivityDetailView({
                 <BackButton variant="inline" />
                 <ActivityPill sport={activity.sport} />
               </div>
-              {/* Edit reads as a text action beside the title it edits, sitting
-                  on the title's first baseline. Same row at every width. */}
-              <div className="flex items-baseline gap-2.5">
-                <h1 className="text-2xl font-medium text-brand-text leading-snug">
-                  {activity.title}
-                </h1>
-                {isHost && (
-                  <Link
-                    href={`/activity/${activity.id}/edit`}
-                    className="link-action inline-flex items-center gap-1 flex-none text-sm"
+              {/* Title and its meta rows are one group: tight 6px gaps inside,
+                  12px (the outer gap-3) from the pill row above. */}
+              <div data-header-title-group className="flex flex-col gap-1.5">
+                {/* Edit reads as a text action beside the title it edits, sitting
+                    on the title's first baseline. Same row at every width. */}
+                <div className="flex items-baseline gap-2.5">
+                  <h1 className="text-2xl font-medium text-brand-text leading-snug">
+                    {activity.title}
+                  </h1>
+                  {isHost && (
+                    <Link
+                      href={`/activity/${activity.id}/edit`}
+                      className="link-action inline-flex items-center gap-1 flex-none text-sm"
+                    >
+                      <EditIcon size={13} />
+                      Edit
+                    </Link>
+                  )}
+                </div>
+                {/* Live: the dot takes the calendar icon's slot, and the row reads
+                    "Happening now · until {end}", like the location row (icon +
+                    text). No pill. */}
+                {live && endsAt ? (
+                  <p className="flex text-sm">
+                    <LiveLine endsAt={endsAt} iconSlot />
+                  </p>
+                ) : (
+                  <p
+                    className={`flex items-center ${META_ROW_GAP} text-sm text-brand-muted`}
                   >
-                    <EditIcon size={13} />
-                    Edit
-                  </Link>
+                    <MetaIconSlot>
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 14 14"
+                        fill="none"
+                        aria-hidden="true"
+                        className="flex-none"
+                      >
+                        <rect
+                          x="1"
+                          y="2"
+                          width="12"
+                          height="11"
+                          rx="1.5"
+                          stroke="currentColor"
+                          strokeWidth="1.2"
+                        />
+                        <path
+                          d="M1 5h12M5 1v2M9 1v2"
+                          stroke="currentColor"
+                          strokeWidth="1.2"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </MetaIconSlot>
+                    {activity.starts_at
+                      ? formatDetailDate(activity.starts_at)
+                      : "Date and time not set"}
+                  </p>
+                )}
+                {/* Location row — xl only (map stays in right panel) */}
+                {activity.location_name && (
+                  <div className="hidden xl:flex">
+                    <LocationButton
+                      locationName={activity.location_name}
+                      lat={activity.lat}
+                      lng={activity.lng}
+                      iconSlot
+                    />
+                  </div>
                 )}
               </div>
-              {/* Live: the dot takes the calendar icon's slot, and the row reads
-                  "Happening now · until {end}", like the location row (icon +
-                  text). No pill. */}
-              {live && endsAt ? (
-                <p className="flex text-sm">
-                  <LiveLine endsAt={endsAt} iconSlot />
-                </p>
-              ) : (
-                <p className="flex items-center gap-2 text-sm text-brand-muted">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    aria-hidden="true"
-                    className="flex-none"
-                  >
-                    <rect
-                      x="1"
-                      y="2"
-                      width="12"
-                      height="11"
-                      rx="1.5"
-                      stroke="currentColor"
-                      strokeWidth="1.2"
-                    />
-                    <path
-                      d="M1 5h12M5 1v2M9 1v2"
-                      stroke="currentColor"
-                      strokeWidth="1.2"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  {activity.starts_at
-                    ? formatDetailDate(activity.starts_at)
-                    : "Date and time not set"}
-                </p>
-              )}
-              {/* Location row — xl only (map stays in right panel) */}
-              {activity.location_name && (
-                <div className="hidden xl:flex">
-                  <LocationButton
-                    locationName={activity.location_name}
-                    lat={activity.lat}
-                    lng={activity.lng}
-                  />
-                </div>
-              )}
             </div>
 
             <Divider />

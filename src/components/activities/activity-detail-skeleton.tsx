@@ -30,9 +30,12 @@ export function ActivityHeaderSkeleton() {
         <Skeleton className="xl:hidden w-8.5 h-8.5 rounded-full flex-none" />
         <Skeleton className="h-6 w-24 rounded-full" />
       </div>
-      <Skeleton className="h-8 w-3/4 rounded" delayIndex={1} />
-      <Skeleton className="h-4 w-1/2 rounded" delayIndex={2} />
-      <Skeleton className="h-4 w-2/3 rounded" delayIndex={3} />
+      {/* Title and its meta rows group tightly, as in the detail header. */}
+      <div className="flex flex-col gap-1.5">
+        <Skeleton className="h-8 w-3/4 rounded" delayIndex={1} />
+        <Skeleton className="h-4 w-1/2 rounded" delayIndex={2} />
+        <Skeleton className="h-4 w-2/3 rounded" delayIndex={3} />
+      </div>
     </div>
   );
 }

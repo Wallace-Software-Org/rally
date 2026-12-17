@@ -1035,7 +1035,7 @@ describe("ActivityDetailView — lifecycle", () => {
     expect(label.closest(".rounded-full")).toBeNull();
     // The dot sits in the calendar icon's slot, and the calendar icon is gone.
     const row = label.closest("p")!;
-    const slot = row.querySelector("[data-live-dot-slot]")!;
+    const slot = row.querySelector("[data-meta-icon-slot]")!;
     expect(slot).not.toBeNull();
     expect(slot.querySelector(".bg-brand-teal")).not.toBeNull();
     expect(row.querySelector("svg")).toBeNull();
@@ -1159,5 +1159,56 @@ describe("ActivityDetailView — header", () => {
     expect(back).toHaveClass("xl:hidden");
     expect(back.className).not.toMatch(/\bfixed\b/);
     expect(container.querySelector(".page-with-back")).toBeNull();
+  });
+});
+
+describe("ActivityDetailView — header spacing and icon column", () => {
+  const minutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+
+  function titleGroup(container: HTMLElement) {
+    return container.querySelector("[data-header-title-group]") as HTMLElement;
+  }
+
+  it("groups the title with its meta rows tightly, 12px from the pill row", () => {
+    const { container } = renderAsViewer();
+    const group = titleGroup(container);
+    // Inside the group: 6px between title and the meta rows.
+    expect(group).toHaveClass("flex", "flex-col", "gap-1.5");
+    expect(within(group).getByRole("heading", { level: 1 })).toBeInTheDocument();
+    // The header: pill row, then the title group, 12px apart.
+    const header = group.parentElement!;
+    expect(header).toHaveClass("flex", "flex-col", "gap-3");
+    expect(header.children[0]).toContainElement(screen.getByText("Pickleball"));
+    expect(header.children[1]).toBe(group);
+  });
+
+  function slotsIn(group: HTMLElement) {
+    return Array.from(group.querySelectorAll("[data-meta-icon-slot]"));
+  }
+
+  it("puts the calendar icon and the map pin in the same icon slot and gap", () => {
+    const { container } = renderAsViewer();
+    const slots = slotsIn(titleGroup(container));
+    // Date row (calendar) and the xl location row (pin).
+    expect(slots).toHaveLength(2);
+    expect(slots[0].querySelector("svg")).not.toBeNull();
+    for (const slot of slots) {
+      expect(slot.className).toBe(slots[0].className);
+      expect(slot).toHaveClass("w-4", "h-4", "flex-none");
+      expect(slot.parentElement).toHaveClass("gap-2");
+    }
+  });
+
+  it("puts the live dot in that same slot and gap", () => {
+    const { container } = renderAsViewer({
+      starts_at: minutes(-30),
+      ends_at: minutes(30),
+    });
+    const slots = slotsIn(titleGroup(container));
+    expect(slots).toHaveLength(2);
+    expect(slots[0].querySelector(".bg-brand-teal")).not.toBeNull();
+    expect(slots[0].className).toBe(slots[1].className);
+    expect(slots[0].parentElement).toHaveClass("gap-2");
+    expect(slots[1].parentElement).toHaveClass("gap-2");
   });
 });

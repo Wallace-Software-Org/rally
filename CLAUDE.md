@@ -91,6 +91,7 @@ Disabled buttons: hover rules scoped &:hover:not(:disabled), and disabled sets c
 ## Shared UI primitives (src/components/ui/)
 
 - Toggle (role="switch"), Stepper (min/max clamped), Avatar (size prop, 1.5px brand border)
+- MetaIconSlot (src/components/ui/meta-icon-slot.tsx): the 16px icon column for header meta rows; with META_ROW_GAP (gap-2) it lines up the detail page's date / Happening now / location texts. Put any new meta row icon in it.
 - BackButton (xl:hidden): floating by default, with the page reserving room via page-with-back; variant="inline" on the activity detail page, where it shares the activity pill's row instead (no reserved band)
 - Icons in ui/icons/index.tsx; shared Chevron with open rotation
 - Profile card parts (src/components/profile/activity-card-parts.tsx): CardShell, CollapsibleSection, AvatarStrip, CancelledCard, meta helpers. Hosting and Attending managers compose these; never fork card markup.
