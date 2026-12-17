@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import SiteFooter from "@/components/nav/site-footer";
@@ -18,6 +18,7 @@ import { useNow } from "@/hooks/use-now";
 import { activityDayKey } from "@/lib/utils/format-time";
 import { updateUserLocation } from "@/lib/actions/profiles";
 import MapPreviewCard from "@/components/map/map-preview-card";
+import EndedJoinNotice from "@/components/activities/ended-join-notice";
 import {
   DatePickerPill,
   DistancePickerPill,
@@ -128,6 +129,11 @@ export default function ActivityFeed({
       ),
   );
   const [joining, setJoining] = useState<Set<string>>(new Set());
+  // "This activity just ended", after a join that came back ended. Feed
+  // state, so it outlives the refresh that removes the card.
+  // A counter, not a flag: each ended join restarts the notice's timer.
+  const [endedNotice, setEndedNotice] = useState(0);
+  const dismissEndedNotice = useCallback(() => setEndedNotice(0), []);
 
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
 
@@ -337,8 +343,11 @@ export default function ActivityFeed({
 
     const ended = error === ACTIVITY_ENDED_ERROR;
     // Ended: the refresh re-seeds the feed from the not-ended query, which
-    // drops the card.
-    if (ended) router.refresh();
+    // drops the card, so the page-level notice (not the card) says why.
+    if (ended) {
+      setEndedNotice((n) => n + 1);
+      router.refresh();
+    }
 
     return {
       ok: !error,
@@ -454,7 +463,10 @@ export default function ActivityFeed({
   );
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-brand-bg overflow-hidden">
+    <div className="relative flex-1 min-h-0 flex flex-col bg-brand-bg overflow-hidden">
+      {endedNotice > 0 && (
+        <EndedJoinNotice key={endedNotice} onDismiss={dismissEndedNotice} />
+      )}
       {/* ── Map strip — mobile/md/lg map view only; hidden at xl and in calendar ── */}
       {view === "map" && (
         <div className="xl:hidden flex-none">

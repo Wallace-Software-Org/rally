@@ -370,12 +370,15 @@ describe("MapPreviewCard", () => {
 describe("MapPreviewCard — lifecycle", () => {
   const minutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
 
-  it("shows Happening now and 'until {end}' while live", () => {
+  it("shows the Happening now pill, with 'until {end}' leading the spots line", () => {
     renderCard({
       activity: { ...mockActivity, starts_at: minutes(-10), ends_at: minutes(50) },
     });
-    expect(screen.getByText("Happening now")).toBeInTheDocument();
-    expect(screen.getByText(/^until \d{1,2}:\d{2} (AM|PM)$/)).toBeInTheDocument();
+    // The outlined pill fits the header row; no row height change.
+    expect(screen.getByText("Happening now")).toHaveClass("tag-teal");
+    expect(
+      screen.getByText(/^until \d{1,2}:\d{2} (AM|PM) · \d+ spots left$/),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /join activity/i })).toBeInTheDocument();
   });
 

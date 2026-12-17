@@ -12,6 +12,10 @@ export const BRAND_CREAM = "#E8DCC8";
 // How long a "Copied" confirmation stays before reverting, in ms.
 export const COPY_FEEDBACK_MS = 2000;
 
+// How long a page-level notice (e.g. "This activity just ended" on the feed)
+// stays up before dismissing itself.
+export const NOTICE_AUTO_DISMISS_MS = 4000;
+
 // Share card (OG image) geometry and palette. @vercel/og renders server-side
 // with inline styles, so these must be JS literals rather than CSS tokens.
 export const SHARE_CARD = {

@@ -1029,7 +1029,12 @@ describe("ActivityDetailView — lifecycle", () => {
 
   it("shows Happening now and 'until {end}' while live, and keeps Join open", () => {
     renderAsViewer(live);
-    expect(screen.getAllByText("Happening now").length).toBeGreaterThan(0);
+    // The detail page keeps the pill, now outlined (tag-teal), not solid.
+    const pills = screen.getAllByText("Happening now");
+    expect(pills.length).toBeGreaterThan(0);
+    for (const pill of pills) {
+      expect(pill).toHaveClass("tag-teal", "rounded-full");
+    }
     expect(screen.getByText(/^until \d{1,2}:\d{2} (AM|PM)$/)).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: "Join activity" }).length,

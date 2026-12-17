@@ -257,15 +257,14 @@ export default function MapPreviewCard({
         </button>
 
         {/* Activity pill + time */}
-        <div className="flex items-center gap-2 pr-8 flex-wrap">
+        {/* Live: the outlined pill takes the time's place (same height as the
+            activity pill, so the row never grows), and "until {end}" leads
+            the spots line below. The pill plus "until" would not fit beside a
+            long activity name in the 320px popup. */}
+        <div className="flex items-center gap-2 pr-8">
           <ActivityPill sport={activity.sport} />
-          {live && endsAt ? (
-            <>
-              <HappeningNowTag />
-              <span className="text-xs text-brand-muted">
-                {formatUntil(endsAt)}
-              </span>
-            </>
+          {live ? (
+            <HappeningNowTag />
           ) : (
             <span className="text-xs text-brand-muted">
               {formatActivityTime(activity.starts_at, now)}
@@ -288,6 +287,7 @@ export default function MapPreviewCard({
             </span>
           </p>
           <p className="text-xs text-brand-muted">
+            {live && endsAt && `${formatUntil(endsAt)} · `}
             {spotsLeftText(activity.max_participants, displayCount)}
           </p>
         </div>

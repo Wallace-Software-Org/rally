@@ -17,13 +17,18 @@ import {
   quickJoinLoginHref,
   spotsLeftText,
 } from "@/lib/utils/activity-participants";
-import { formatActivityDate, formatUntil } from "@/lib/utils/format-time";
+import { formatActivityDate } from "@/lib/utils/format-time";
 import {
   effectiveEndsAt,
   getActivityPhase,
 } from "@/lib/utils/activity-lifecycle";
 import { useNow } from "@/hooks/use-now";
-import HappeningNowTag from "@/components/ui/happening-now-tag";
+import LiveTimeLines from "@/components/activities/live-time-lines";
+
+// The card's top-right time slot lines, shared by the normal and live states.
+const TIME_LINE_CLS =
+  "text-sm xl:text-xs font-medium text-brand-text leading-tight";
+const DATE_LINE_CLS = "text-sm xl:text-xs text-brand-muted leading-tight";
 import Avatar from "@/components/ui/avatar";
 import { shouldBlurAvatarForViewer } from "@/lib/utils/avatar";
 import ActivityPill from "@/components/ui/activity-pill";
@@ -328,23 +333,23 @@ export function ActivityCardDesktop({
           userId={userId}
           isParticipant={isJoinedLive}
         />
-        {live && endsAt ? (
-          // Live: the tag takes the time label's place, and the line under it
-          // reads "until {end}".
-          <div className="flex flex-col items-end gap-1 shrink-0">
-            <HappeningNowTag />
-            <span className="text-sm xl:text-xs text-brand-muted leading-tight">
-              {formatUntil(endsAt)}
-            </span>
-          </div>
-        ) : (
-          <div className="flex flex-col items-end shrink-0">
-            <span className="text-sm xl:text-xs font-medium text-brand-text leading-tight">
-              {time}
-            </span>
-            <span className="text-sm xl:text-xs text-brand-muted leading-tight">{date}</span>
-          </div>
-        )}
+        {/* Time slot: time over date, or while live the same two lines as
+            text ("Happening now" / "until {end}"), so every card's slot is the
+            same height and titles line up across the grid. */}
+        <div className="flex flex-col items-end shrink-0">
+          {live && endsAt ? (
+            <LiveTimeLines
+              endsAt={endsAt}
+              lineClassName={TIME_LINE_CLS}
+              subLineClassName={DATE_LINE_CLS}
+            />
+          ) : (
+            <>
+              <span className={TIME_LINE_CLS}>{time}</span>
+              <span className={DATE_LINE_CLS}>{date}</span>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col gap-1">

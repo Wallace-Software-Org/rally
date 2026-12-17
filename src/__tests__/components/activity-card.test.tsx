@@ -316,14 +316,16 @@ describe("ActivityCardDesktop", () => {
 describe("ActivityCardDesktop — lifecycle", () => {
   const minutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
 
-  it("shows Happening now and 'until {end}' in place of the time while live", () => {
+  it("shows Happening now as text (no pill) with 'until {end}' while live", () => {
     render(
       <ActivityCardDesktop
         {...base}
         activity={{ ...mockActivity, starts_at: minutes(-15), ends_at: minutes(45) }}
       />,
     );
-    expect(screen.getByText("Happening now")).toBeInTheDocument();
+    const line = screen.getByText("Happening now");
+    expect(line).not.toHaveClass("tag-teal");
+    expect(line.className).not.toMatch(/rounded-full/);
     expect(screen.getByText(/^until \d{1,2}:\d{2} (AM|PM)$/)).toBeInTheDocument();
     expect(screen.queryByText("Today")).not.toBeInTheDocument();
     // Joining stays open while live.
@@ -333,6 +335,39 @@ describe("ActivityCardDesktop — lifecycle", () => {
   it("shows the time label, not Happening now, before the start", () => {
     render(<ActivityCardDesktop {...base} />);
     expect(screen.queryByText("Happening now")).not.toBeInTheDocument();
+  });
+
+  it("gives the live slot the same structure and line classes as the time/date slot", () => {
+    const slotOf = (el: HTMLElement) => el.parentElement!;
+    const lineClasses = (el: HTMLElement) =>
+      el.className
+        .split(" ")
+        .filter((c) => c && !["inline-flex", "items-center", "gap-1"].includes(c))
+        .sort()
+        .join(" ");
+
+    const { unmount } = render(<ActivityCardDesktop {...base} />);
+    const timeLine = screen.getByText(/^\d{1,2}:\d{2} (AM|PM)$/);
+    const normalSlot = slotOf(timeLine);
+    const normal = {
+      slot: normalSlot.className,
+      count: normalSlot.children.length,
+      line1: lineClasses(normalSlot.children[0] as HTMLElement),
+      line2: lineClasses(normalSlot.children[1] as HTMLElement),
+    };
+    unmount();
+
+    render(
+      <ActivityCardDesktop
+        {...base}
+        activity={{ ...mockActivity, starts_at: minutes(-15), ends_at: minutes(45) }}
+      />,
+    );
+    const liveSlot = slotOf(screen.getByText("Happening now"));
+    expect(liveSlot.className).toBe(normal.slot);
+    expect(liveSlot.children.length).toBe(normal.count);
+    expect(lineClasses(liveSlot.children[0] as HTMLElement)).toBe(normal.line1);
+    expect(lineClasses(liveSlot.children[1] as HTMLElement)).toBe(normal.line2);
   });
 
   it("closes the modal and reads Ended on an 'ended' join answer", async () => {

@@ -123,15 +123,6 @@ body {
   border: 1px solid color-mix(in srgb, var(--color-brand-muted) 40%, transparent);
 }
 
-/* "Happening now": the one solid teal tag, so a live activity stands out from
-   the outlined activity pills. Text in warm-muted, like the share card. Used
-   only through HappeningNowTag (src/components/ui/happening-now-tag.tsx). */
-@utility tag-live {
-  background-color: var(--color-brand-teal);
-  color: var(--color-brand-warm-muted);
-  border: 1px solid var(--color-brand-teal);
-}
-
 @utility tag-warm {
   background-color: var(--color-brand-warm-muted);
   color: var(--color-brand-warm);
