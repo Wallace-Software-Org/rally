@@ -435,7 +435,13 @@ export default function ActivityFeed({
             }
           : {
               heading: "Nothing posted yet",
-              body: "Rally is where people post what they are doing and see who comes along. Check back soon.",
+              body: "Be the first. Post a run, hike, or anything you're up for.",
+              // Same destination as the header's Sign up button.
+              action: (
+                <Link href="/login" className="link-action text-sm">
+                  Post an activity
+                </Link>
+              ),
             }
         : {
             heading: "No activities match your filters",
