@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, within } from "@testing-library/react";
 import HostingManager from "@/components/profile/hosting-manager";
+import { COPY_FEEDBACK_MS } from "@/lib/brand";
 import { repeatActivity } from "@/lib/actions/activities";
 import type { HostedActivity } from "@/types";
 
@@ -96,12 +97,15 @@ describe("HostingManager action row", () => {
     ).not.toBeInTheDocument();
   });
 
-  // Labels are visible text at every width now, not icon-only below md.
-  it("shows the action labels as text", () => {
+  // Full labels from md: Edit, Copy link, Share to Story, Repeat.
+  it("shows the full action labels from md", () => {
     render(<HostingManager activities={[hosted({})]} isOwner hostId="host-1" />);
-    expect(screen.getByText("Edit")).toBeInTheDocument();
-    expect(screen.getByText("Copy link")).toBeInTheDocument();
-    expect(screen.getByText("Share to Story")).toBeInTheDocument();
+    for (const label of ["Edit", "Copy link", "Share to Story", "Repeat"]) {
+      const full = screen
+        .getAllByText(label)
+        .find((el) => el.classList.contains("md:inline"));
+      expect(full).toHaveClass("hidden", "md:inline");
+    }
   });
 
   it("does not render any Cancel control on the card", () => {
@@ -201,12 +205,56 @@ describe("HostingManager md threshold", () => {
     const desc = screen.getByText("Canal loop, easy pace");
     expect(desc).toHaveClass("hidden", "md:block");
 
-    // Three actions fit labelled on mobile, so the row is no longer icon-only
-    // below md: the label is plain visible text on the button.
+    // The full label shows from md; below md the short one does.
     const copy = screen.getByRole("button", { name: "Copy link" });
-    expect(copy).toHaveTextContent("Copy link");
-    expect(copy.querySelector(".md\\:inline")).toBeNull();
-    expect(copy.className).not.toContain("w-10");
+    expect(within(copy).getByText("Copy link")).toHaveClass("hidden", "md:inline");
+    expect(within(copy).getByText("Link")).toHaveClass("md:hidden");
+  });
+});
+
+describe("HostingManager action row on phones", () => {
+  it("is one row of 4 equal columns: Edit, Link, Share, Repeat", () => {
+    render(<HostingManager activities={[hosted({})]} isOwner hostId="host-1" />);
+    const edit = screen.getByRole("link", { name: "Edit" });
+    const row = edit.parentElement!;
+    expect(row).toHaveClass("grid", "grid-cols-4", "md:flex");
+    const actions = Array.from(row.children) as HTMLElement[];
+    expect(actions).toHaveLength(4);
+
+    const short = actions.map(
+      (a) => a.querySelector(".md\\:hidden")?.textContent,
+    );
+    expect(short).toEqual(["Edit", "Link", "Share", "Repeat"]);
+    for (const a of actions) {
+      // Icon stacked over the label, 44px touch height, small text, phones only.
+      expect(a).toHaveClass("max-md:flex-col", "max-md:min-h-11", "max-md:text-xs");
+      expect(a.querySelector("svg")).not.toBeNull();
+    }
+    // Same tiers as today: Edit warm fill, the rest outline.
+    expect(actions[0]).toHaveClass("btn-tier-2");
+    expect(actions[1]).toHaveClass("btn-tier-3");
+    expect(actions[2]).toHaveClass("btn-tier-3");
+    expect(actions[3]).toHaveClass("btn-tier-3");
+  });
+
+  it("Link switches to Copied, then back after the feedback window", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<HostingManager activities={[hosted({})]} isOwner hostId="host-1" />);
+      const link = screen.getByRole("button", { name: "Copy link" });
+      await act(async () => {
+        fireEvent.click(link);
+      });
+      const copied = screen.getByRole("button", { name: "Copied" });
+      expect(copied.querySelector(".md\\:hidden")).toHaveTextContent("Copied");
+      await act(async () => {
+        vi.advanceTimersByTime(COPY_FEEDBACK_MS);
+      });
+      const back = screen.getByRole("button", { name: "Copy link" });
+      expect(back.querySelector(".md\\:hidden")).toHaveTextContent("Link");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -362,7 +410,7 @@ describe("HostingManager Repeat on upcoming and live cards", () => {
   it.each([
     ["upcoming", {}],
     ["live", { starts_at: minutes(-20), ends_at: minutes(40) }],
-  ])("shows Repeat on a %s host card, icon-only below md", (_, timing) => {
+  ])("shows Repeat on a %s host card", (_, timing) => {
     render(
       <HostingManager
         activities={[hosted(timing)]}
@@ -371,12 +419,8 @@ describe("HostingManager Repeat on upcoming and live cards", () => {
       />,
     );
     const repeat = screen.getByRole("button", { name: "Repeat" });
-    // Label hidden on phones, shown from md; the aria-label names it there.
     expect(repeat).toHaveAttribute("aria-label", "Repeat");
-    expect(within(repeat).getByText("Repeat")).toHaveClass("hidden", "md:inline");
-    // The other three actions stay labeled at every width.
-    const copy = screen.getByRole("button", { name: "Copy link" });
-    expect(copy.querySelector(".md\\:inline")).toBeNull();
+    expect(repeat.querySelector(".md\\:hidden")).toHaveTextContent("Repeat");
   });
 
   it("opens the repeat form marked as coming from the profile", () => {

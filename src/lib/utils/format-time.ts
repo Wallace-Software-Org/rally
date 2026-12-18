@@ -49,6 +49,13 @@ const dayKeyFmt = new Intl.DateTimeFormat("en-CA", {
   timeZone: ACTIVITY_TIME_ZONE,
 });
 
+// "Jan 18" for a YYYY-MM-DD day key (a calendar date, not an instant). Noon
+// UTC of that date is 5 AM in Phoenix, the same date, so the shared Phoenix
+// formatter never shifts the day whatever the viewer's zone.
+export function formatDayKey(key: string): string {
+  return monthDayFmt.format(new Date(`${key}T12:00:00Z`));
+}
+
 // The Phoenix calendar day of an instant, as YYYY-MM-DD.
 export function activityDayKey(instant: string | number | Date): string {
   return dayKeyFmt.format(new Date(instant));

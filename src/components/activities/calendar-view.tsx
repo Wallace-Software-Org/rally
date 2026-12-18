@@ -4,12 +4,13 @@ import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import type { ActivityWithParticipants, JoinResult } from "@/types";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
-import { formatActivityTime } from "@/lib/utils/format-time";
+import { formatActivityTime, formatDayKey } from "@/lib/utils/format-time";
 import { useNow } from "@/hooks/use-now";
 import { spotsLeftText } from "@/lib/utils/activity-participants";
 import {
   type YearMonth,
   type DayCell,
+  type DayGroup,
   WEEKDAY_ABBR,
   buildMonthGrid,
   groupActivitiesByDay,
@@ -108,21 +109,29 @@ export default function CalendarView({
     () => agendaForMonth(grouped, month, now),
     [grouped, month, now],
   );
+  // A selected day in this month with no activities still gets a row in the
+  // agenda ("Nothing on Jan 18"), so the tap always has visible feedback.
+  const rows = useMemo(
+    () => withSelectedDay(agenda, selectedKey, month, todayKey),
+    [agenda, selectedKey, month, todayKey],
+  );
 
   const groupRefs = useRef(new Map<string, HTMLDivElement | null>());
   const agendaScrollRef = useRef<HTMLDivElement | null>(null);
 
-  // Scroll the agenda to the selected day whenever it changes, against the
-  // scroll container so the fixed grid above stays put.
+  // Scroll the agenda to the selected day when it changes, against the scroll
+  // container so the fixed grid above stays put. A day already fully in view
+  // stays where it is (the teal highlight is the feedback).
   useEffect(() => {
     if (!selectedKey) return;
     const target = groupRefs.current.get(selectedKey);
     if (!target) return;
     const container = agendaScrollRef.current;
     if (!container) return;
-    const delta =
-      target.getBoundingClientRect().top -
-      container.getBoundingClientRect().top;
+    const t = target.getBoundingClientRect();
+    const c = container.getBoundingClientRect();
+    if (t.top >= c.top && t.bottom <= c.bottom) return;
+    const delta = t.top - c.top;
     container.scrollTo({
       top: container.scrollTop + delta - 12,
       behavior: "smooth",
@@ -187,36 +196,61 @@ export default function CalendarView({
   );
 
   const agendaContent =
-    agenda.length === 0 ? (
+    rows.length === 0 ? (
       <p className="py-20 text-center text-sm text-brand-muted">
         No activities in {monthLabel(month).split(" ")[0]}
       </p>
     ) : (
       <div className="flex flex-col gap-6">
-        {agenda.map((group) => (
-          <div
-            key={group.key}
-            ref={(el) => {
-              groupRefs.current.set(group.key, el);
-            }}
-            className="flex gap-3 scroll-mt-4"
-          >
-            <div className="flex-none w-9 flex flex-col items-center pt-2">
-              <span className="text-lg font-semibold text-brand-text leading-none">
-                {group.date.getDate()}
-              </span>
-              <span className="text-[11px] font-medium uppercase tracking-wide text-brand-muted mt-0.5">
-                {WEEKDAY_ABBR[group.date.getDay()]}
-              </span>
-            </div>
+        {rows.map((group) => {
+          const selected = group.key === selectedKey;
+          // The day label turns teal for the selected day (teal-text token,
+          // the readable teal on the page background).
+          const labelTone = selected ? "text-brand-teal-text" : "";
+          return (
+            <div
+              key={group.key}
+              ref={(el) => {
+                groupRefs.current.set(group.key, el);
+              }}
+              data-selected-day={selected || undefined}
+              className="flex gap-3 scroll-mt-4"
+            >
+              <div className="flex-none w-9 flex flex-col items-center pt-2">
+                <span
+                  className={`text-lg font-semibold leading-none ${
+                    labelTone || "text-brand-text"
+                  }`}
+                >
+                  {group.date.getDate()}
+                </span>
+                <span
+                  className={`text-[11px] font-medium uppercase tracking-wide mt-0.5 ${
+                    labelTone || "text-brand-muted"
+                  }`}
+                >
+                  {WEEKDAY_ABBR[group.date.getDay()]}
+                </span>
+              </div>
 
-            <div className="flex-1 min-w-0 flex flex-col gap-2">
-              {group.activities.map((activity) => (
-                <AgendaRow key={activity.id} activity={activity} />
-              ))}
+              <div className="flex-1 min-w-0 flex flex-col gap-2">
+                {group.activities.length === 0 ? (
+                  <p className="pt-2 text-sm text-brand-muted">
+                    Nothing on {formatDayKey(group.key)}
+                  </p>
+                ) : (
+                  group.activities.map((activity) => (
+                    <AgendaRow
+                      key={activity.id}
+                      activity={activity}
+                      selected={selected}
+                    />
+                  ))
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     );
 
@@ -234,7 +268,35 @@ export default function CalendarView({
   );
 }
 
-function AgendaRow({ activity }: { activity: ActivityWithParticipants }) {
+// The month agenda plus an empty row for the selected day when it falls in the
+// displayed month, today or later, and has no activities. Kept in date order.
+function withSelectedDay(
+  agenda: DayGroup[],
+  selectedKey: string | null,
+  { year, month }: YearMonth,
+  todayKey: string,
+): DayGroup[] {
+  if (!selectedKey || selectedKey < todayKey) return agenda;
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
+  if (!selectedKey.startsWith(monthPrefix)) return agenda;
+  if (agenda.some((g) => g.key === selectedKey)) return agenda;
+  const empty: DayGroup = {
+    key: selectedKey,
+    date: keyToDate(selectedKey),
+    activities: [],
+  };
+  return [...agenda, empty].sort((a, b) =>
+    a.key < b.key ? -1 : a.key > b.key ? 1 : 0,
+  );
+}
+
+function AgendaRow({
+  activity,
+  selected,
+}: {
+  activity: ActivityWithParticipants;
+  selected: boolean;
+}) {
   const now = useNow();
   const meta = [
     activity.starts_at ? formatActivityTime(activity.starts_at, now) : null,
@@ -249,7 +311,13 @@ function AgendaRow({ activity }: { activity: ActivityWithParticipants }) {
       href={`/activity/${activity.id}`}
       className="flex items-stretch gap-3 rounded-xl border border-brand-border bg-brand-bg p-3 transition-colors duration-200 card-hover-tint hover:border-brand-border-hover"
     >
-      <div className="w-0.75 flex-none rounded-full bg-brand-teal-muted" />
+      {/* Brand teal bar on the selected day's entries, pale otherwise. */}
+      <div
+        data-agenda-bar
+        className={`w-0.75 flex-none rounded-full ${
+          selected ? "bg-brand-teal" : "bg-brand-teal-muted"
+        }`}
+      />
       <div className="min-w-0 flex flex-col gap-0.5">
         <p className="font-semibold text-brand-text truncate">
           {activity.title}

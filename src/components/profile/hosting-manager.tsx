@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import ShareStoryModal from "@/components/ui/share-story-modal";
 import {
   EditIcon,
-  CopyIcon,
+  LinkIcon,
   CheckIcon,
   RefreshIcon,
   ShareIcon,
@@ -41,44 +41,42 @@ import { wereGoingText } from "@/lib/utils/activity-participants";
 // instagram_handle went with the group chat button.
 const PARTICIPANT_COLUMNS = "full_name, avatar_url, username";
 
-// Card action button: icon + label at every width for Edit, Copy link, and
-// Share to Story (bare icons were hard to decode). iconOnlyBelowMd drops the
-// label on phones (Repeat, the 4th action), and an aria-label then names it.
+// Card action button. md and up: icon + full label inline, as before. Below
+// md the row is a 4-column grid (see actionRow) and each button stacks its icon
+// over a short label (Edit, Link, Share, Repeat) so all four fit one row at
+// 375px. The max-md: classes only touch density inside the card; they come
+// after the btn-tier utilities in the CSS, so they win below md and leave md+
+// exactly as the tier defines it. The full label is the accessible name at
+// every width.
 function ActionButton({
   label,
+  shortLabel,
   icon,
   tier = "btn-tier-3",
   href,
   onClick,
   style,
   disabled,
-  iconOnlyBelowMd = false,
-  ariaLabel,
 }: {
   label: string;
+  shortLabel: string;
   icon: ReactNode;
   tier?: string;
   href?: string;
   onClick?: () => void;
   style?: React.CSSProperties;
   disabled?: boolean;
-  iconOnlyBelowMd?: boolean;
-  ariaLabel?: string;
 }) {
-  const cls = `${tier} text-sm flex items-center justify-center gap-1.5`;
+  const cls = `${tier} text-sm flex items-center justify-center gap-1.5 max-md:flex-col max-md:gap-1 max-md:min-h-11 max-md:px-1 max-md:py-1.5 max-md:text-xs`;
   const inner = (
     <>
       {icon}
-      {iconOnlyBelowMd ? (
-        <span className="hidden md:inline">{label}</span>
-      ) : (
-        label
-      )}
+      <span className="md:hidden">{shortLabel}</span>
+      <span className="hidden md:inline">{label}</span>
     </>
   );
-  const name = iconOnlyBelowMd ? (ariaLabel ?? label) : ariaLabel;
   return href ? (
-    <Link href={href} className={cls} style={style} aria-label={name}>
+    <Link href={href} className={cls} style={style} aria-label={label}>
       {inner}
     </Link>
   ) : (
@@ -87,7 +85,7 @@ function ActionButton({
       className={cls}
       style={style}
       disabled={disabled}
-      aria-label={name}
+      aria-label={label}
     >
       {inner}
     </button>
@@ -185,11 +183,12 @@ function UpcomingCard({
     : undefined;
 
   const actionRow = (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="grid grid-cols-4 gap-2 md:flex md:items-center md:flex-wrap">
       <ActionButton
         tier="btn-tier-2"
         href={`/activity/${activity.id}/edit`}
         label="Edit"
+        shortLabel="Edit"
         icon={<EditIcon size={16} />}
       />
       <ActionButton
@@ -197,11 +196,13 @@ function UpcomingCard({
         onClick={handleCopy}
         style={copyStyle}
         label={copyLabel}
-        icon={copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+        shortLabel={copied ? "Copied" : "Link"}
+        icon={copied ? <CheckIcon size={16} /> : <LinkIcon size={16} />}
       />
       <ActionButton
         onClick={handleShare}
         label="Share to Story"
+        shortLabel="Share"
         icon={<ShareIcon size={16} />}
       />
       {/* Repeat while upcoming or live queues the same slot a week later. */}
@@ -209,8 +210,7 @@ function UpcomingCard({
         onClick={handleRepeat}
         disabled={repeating}
         label={repeating ? "Repeating..." : "Repeat"}
-        ariaLabel="Repeat"
-        iconOnlyBelowMd
+        shortLabel="Repeat"
         icon={<RefreshIcon size={16} />}
       />
     </div>
