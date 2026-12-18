@@ -90,7 +90,9 @@ type CalendarViewProps = {
   month: YearMonth;
   onMonthChange: (month: YearMonth) => void;
   selectedKey: string | null;
-  onSelectDay: (key: string) => void;
+  // null clears the selection (a month change: the day belonged to the old
+  // month).
+  onSelectDay: (key: string | null) => void;
 };
 
 // Mobile stack: fixed month grid over a scrolling month agenda.
@@ -118,6 +120,15 @@ export default function CalendarView({
 
   const groupRefs = useRef(new Map<string, HTMLDivElement | null>());
   const agendaScrollRef = useRef<HTMLDivElement | null>(null);
+
+  // A month change (the < > arrows) starts the new month at the top of its
+  // agenda, instantly, and clears the selected day. A day tap within the month
+  // never changes `month`, so it never lands here.
+  function changeMonth(next: YearMonth) {
+    onMonthChange(next);
+    onSelectDay(null);
+    if (agendaScrollRef.current) agendaScrollRef.current.scrollTop = 0;
+  }
 
   // Scroll the agenda to the selected day when it changes, against the scroll
   // container so the fixed grid above stays put. A day already fully in view
@@ -153,7 +164,7 @@ export default function CalendarView({
             type="button"
             aria-label="Previous month"
             disabled={prevDisabled}
-            onClick={() => onMonthChange(addMonths(month, -1))}
+            onClick={() => changeMonth(addMonths(month, -1))}
             className={chevronBtn}
           >
             <ChevronLeftIcon size={16} />
@@ -161,7 +172,7 @@ export default function CalendarView({
           <button
             type="button"
             aria-label="Next month"
-            onClick={() => onMonthChange(addMonths(month, 1))}
+            onClick={() => changeMonth(addMonths(month, 1))}
             className={chevronBtn}
           >
             <ChevronRightIcon size={16} />

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import CalendarView from "@/components/activities/calendar-view";
 import type { ActivityWithParticipants } from "@/types";
 
@@ -139,5 +140,58 @@ describe("CalendarView selected day", () => {
     );
     renderCalendar("2027-01-25");
     expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("CalendarView month change", () => {
+  // Stateful harness: the feed owns month and selection.
+  function Harness() {
+    const [month, setMonth] = useState(JAN);
+    const [selected, setSelected] = useState<string | null>("2027-01-25");
+    return (
+      <CalendarView
+        activities={ACTIVITIES}
+        now={NOW}
+        month={month}
+        onMonthChange={setMonth}
+        selectedKey={selected}
+        onSelectDay={setSelected}
+      />
+    );
+  }
+
+  function agendaScroller(container: HTMLElement) {
+    return container.querySelector(".overflow-y-auto") as HTMLElement;
+  }
+
+  it.each(["Next month", "Previous month"])(
+    "%s scrolls the agenda to the top instantly and clears the selected day",
+    (label) => {
+      // Start in February so Previous month is enabled too.
+      const { container } = render(<Harness />);
+      if (label === "Previous month") {
+        fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+      }
+      const scroller = agendaScroller(container);
+      scroller.scrollTop = 600;
+      scrollTo.mockClear();
+
+      fireEvent.click(screen.getByRole("button", { name: label }));
+
+      expect(scroller.scrollTop).toBe(0);
+      // Instant, not the smooth day scroll.
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(container.querySelector("[aria-pressed='true']")).toBeNull();
+      expect(container.querySelector("[data-selected-day]")).toBeNull();
+    },
+  );
+
+  it("a day tap within the month keeps the scroll position", () => {
+    const { container } = render(<Harness />);
+    const scroller = agendaScroller(container);
+    scroller.scrollTop = 300;
+    fireEvent.click(screen.getByRole("button", { name: /^20,/ }));
+    expect(scroller.scrollTop).toBe(300);
+    expect(container.querySelector("[data-selected-day]")).toHaveTextContent("20");
   });
 });
