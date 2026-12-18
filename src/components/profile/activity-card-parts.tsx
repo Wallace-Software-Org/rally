@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { HostParticipant } from "@/types";
-import ActivityPill from "@/components/ui/activity-pill";
 import Avatar from "@/components/ui/avatar";
 import { dedupeByUserId } from "@/lib/utils/activity-participants";
 import { effectiveEndsAt } from "@/lib/utils/activity-lifecycle";
@@ -88,35 +87,41 @@ export function ActivitySection({
   );
 }
 
-// Cancelled activity card. footer is the manager-specific line (joined count
-// for hosting, host line for attending).
-export function CancelledCard({
-  activity,
-  footer,
+// The compact Past row shared by Hosting and Attending: title, one meta line,
+// and an optional trailing action (the host's Repeat). A cancelled activity
+// uses the same row with its title struck and the small Cancelled tag.
+export function PastRow({
+  title,
+  meta,
+  cancelled = false,
+  action,
 }: {
-  activity: {
-    sport: string;
-    title: string;
-    starts_at: string;
-    location_name: string;
-    skill_level: string | null;
-  };
-  footer?: ReactNode;
+  title: string;
+  meta: string;
+  cancelled?: boolean;
+  action?: ReactNode;
 }) {
   return (
-    <CardShell className="gap-2 opacity-70">
-      <div className="flex items-center gap-2 flex-wrap">
-        <ActivityPill sport={activity.sport} />
-        <span className="tag-private text-[11px] font-semibold px-2 py-0.5 rounded-full">
-          Cancelled
-        </span>
+    <div className="flex items-center justify-between gap-3 bg-brand-surface/70 rounded-xl border border-brand-border/80 px-4 py-3 opacity-[0.85]">
+      <div className="flex flex-col gap-0.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <p
+            className={`text-sm font-semibold truncate ${
+              cancelled ? "text-brand-muted line-through" : "text-brand-text"
+            }`}
+          >
+            {title}
+          </p>
+          {cancelled && (
+            <span className="tag-private text-[11px] font-semibold px-2 py-0.5 rounded-full flex-none">
+              Cancelled
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-brand-muted truncate">{meta}</p>
       </div>
-      <p className="text-base font-semibold text-brand-muted line-through leading-snug">
-        {activity.title}
-      </p>
-      <p className="text-xs text-brand-muted">{metaLine(activity, true)}</p>
-      {footer}
-    </CardShell>
+      {action}
+    </div>
   );
 }
 

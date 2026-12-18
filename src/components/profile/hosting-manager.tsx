@@ -17,7 +17,7 @@ import {
 import {
   AvatarStrip,
   CardShell,
-  CancelledCard,
+  PastRow,
   ActivitySection,
   CardMeta,
 } from "@/components/profile/activity-card-parts";
@@ -246,8 +246,13 @@ function PastCard({
 }) {
   const [repeating, setRepeating] = useState(false);
   const others = joinedCount(activity.participants, hostId);
+  const cancelled = isCancelled(activity);
   const { date } = formatCardMeta(activity.starts_at);
-  const meta = [date, activity.location_name || null, `${others} joined`]
+  const meta = [
+    date,
+    activity.location_name || null,
+    cancelled ? wereGoingText(others) : `${others} joined`,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -258,27 +263,25 @@ function PastCard({
     setRepeating(false);
   }
 
+  // Repeat stays on cancelled rows: rebooking after a cancellation is real.
   return (
-    <div
-      className="flex items-center justify-between gap-3 bg-brand-surface/70 rounded-xl border border-brand-border/80 px-4 py-3 opacity-[0.85]"
-    >
-      <div className="flex flex-col gap-0.5 min-w-0">
-        <p className="text-sm font-semibold truncate text-brand-text">
-          {activity.title}
-        </p>
-        <p className="text-xs text-brand-muted truncate">{meta}</p>
-      </div>
-      {isOwner && (
-        <button
-          onClick={handleRepeat}
-          disabled={repeating}
-          className="btn-tier-3 text-sm flex items-center gap-1.5 flex-none"
-        >
-          <RefreshIcon size={14} />
-          {repeating ? "Repeating..." : "Repeat"}
-        </button>
-      )}
-    </div>
+    <PastRow
+      title={activity.title}
+      meta={meta}
+      cancelled={cancelled}
+      action={
+        isOwner && (
+          <button
+            onClick={handleRepeat}
+            disabled={repeating}
+            className="btn-tier-3 text-sm flex items-center gap-1.5 flex-none"
+          >
+            <RefreshIcon size={14} />
+            {repeating ? "Repeating..." : "Repeat"}
+          </button>
+        )
+      }
+    />
   );
 }
 
@@ -345,26 +348,14 @@ export default function HostingManager({
           onToggle={() => setPastOpen((p) => !p)}
         >
           <div className="flex flex-col gap-2">
-            {past.map((a) =>
-              isCancelled(a) ? (
-                <CancelledCard
-                  key={a.id}
-                  activity={a}
-                  footer={
-                    <p className="text-xs text-brand-muted">
-                      {wereGoingText(joinedCount(a.participants, hostId))}
-                    </p>
-                  }
-                />
-              ) : (
-                <PastCard
-                  key={a.id}
-                  activity={a}
-                  hostId={hostId}
-                  isOwner={isOwner}
-                />
-              ),
-            )}
+            {past.map((a) => (
+              <PastCard
+                key={a.id}
+                activity={a}
+                hostId={hostId}
+                isOwner={isOwner}
+              />
+            ))}
           </div>
         </ActivitySection>
       )}

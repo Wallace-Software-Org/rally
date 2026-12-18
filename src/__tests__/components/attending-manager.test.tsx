@@ -114,11 +114,17 @@ describe("AttendingManager card", () => {
     fireEvent.click(screen.getByRole("button", { name: /Past \(1\)/ }));
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
     expect(screen.getByText("Morning run")).toHaveClass("line-through");
+    // Same compact row as other attending past items: no Repeat.
+    expect(
+      screen.queryByRole("button", { name: /Repeat/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Leave" }),
     ).not.toBeInTheDocument();
-    // Host line still shown on the cancelled card.
-    expect(screen.getByText(/Hosted by Casey Host/)).toBeInTheDocument();
+    // The meta line still names the host, like other attending past rows.
+    expect(
+      screen.getByText(/ · Papago Park · hosted by Casey Host$/),
+    ).toBeInTheDocument();
   });
 
   it("shows the empty state for the owner with no attended activities", () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, within } from "@testing-library/react";
 import HostingManager from "@/components/profile/hosting-manager";
 import type { HostedActivity } from "@/types";
 
@@ -272,6 +272,56 @@ describe("HostingManager cancelled activities", () => {
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
   });
 
+  it("renders as the compact past row with the going copy and Repeat", () => {
+    render(
+      <HostingManager
+        activities={[
+          hosted({
+            id: "c1",
+            title: "Cancelled run",
+            status: "cancelled",
+            starts_at: "2026-12-24T16:00:00.000Z",
+            participants: [host, guest(1)],
+          }),
+          hosted({
+            id: "p1",
+            title: "Old run",
+            starts_at: "2026-11-01T16:00:00.000Z",
+            ends_at: "2026-11-01T17:00:00.000Z",
+          }),
+        ]}
+        isOwner
+        hostId="host-1"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Past \(2\)/ }));
+
+    const title = screen.getByText("Cancelled run");
+    const row = title.closest("div.rounded-xl") as HTMLElement;
+    const oldRow = screen.getByText("Old run").closest("div.rounded-xl");
+    // Same compact row as other past items, not a full-size card.
+    expect(row.className).toBe(oldRow?.className);
+    expect(title).toHaveClass("line-through");
+    expect(row).toHaveTextContent("Cancelled");
+    expect(
+      within(row).getByText(/^Dec 24, 2026 · Papago Park · 1 person was going$/),
+    ).toBeInTheDocument();
+    expect(row.querySelector("button")).toHaveTextContent("Repeat");
+    // No pill or full-card meta: the row only holds the title line and meta.
+    expect(row.querySelector(".tag-teal")).toBeNull();
+  });
+
+  it("hides Repeat on cancelled rows for visitors (they never see them)", () => {
+    render(
+      <HostingManager
+        activities={[hosted({ status: "cancelled" })]}
+        isOwner={false}
+        hostId="host-1"
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /Repeat/ })).not.toBeInTheDocument();
+  });
+
   it.each([
     [[host], "No one else had joined"],
     [[host, guest(1)], "1 person was going"],
@@ -285,7 +335,7 @@ describe("HostingManager cancelled activities", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /Past \(1\)/ }));
-    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`Papago Park · ${text}$`))).toBeInTheDocument();
   });
 
   it("never shows cancelled activities to visitors", () => {

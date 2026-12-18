@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import {
   AvatarStrip,
   CardShell,
-  CancelledCard,
+  PastRow,
   ActivitySection,
   CardMeta,
 } from "@/components/profile/activity-card-parts";
@@ -192,6 +192,9 @@ function UpcomingCard({
 
 // ── Past card (compact) ───────────────────────────────────────────────────────
 
+// Cancelled rows keep "hosted by" rather than the host's going copy: the
+// attendee cares who cancelled, and AttendedActivity carries no host id to
+// exclude from the count.
 function PastCard({ activity }: { activity: AttendedActivity }) {
   const { date } = formatCardMeta(activity.starts_at);
   const meta = [
@@ -203,16 +206,11 @@ function PastCard({ activity }: { activity: AttendedActivity }) {
     .join(" · ");
 
   return (
-    <div
-      className="flex items-center justify-between gap-3 bg-brand-surface/70 rounded-xl border border-brand-border/80 px-4 py-3 opacity-[0.85]"
-    >
-      <div className="flex flex-col gap-0.5 min-w-0">
-        <p className="text-sm font-semibold truncate text-brand-text">
-          {activity.title}
-        </p>
-        <p className="text-xs text-brand-muted truncate">{meta}</p>
-      </div>
-    </div>
+    <PastRow
+      title={activity.title}
+      meta={meta}
+      cancelled={isCancelled(activity)}
+    />
   );
 }
 
@@ -272,17 +270,9 @@ export default function AttendingManager({
           onToggle={() => setPastOpen((p) => !p)}
         >
           <div className="flex flex-col gap-2">
-            {past.map((a) =>
-              isCancelled(a) ? (
-                <CancelledCard
-                  key={a.id}
-                  activity={a}
-                  footer={<HostLine host={a.host} />}
-                />
-              ) : (
-                <PastCard key={a.id} activity={a} />
-              ),
-            )}
+            {past.map((a) => (
+              <PastCard key={a.id} activity={a} />
+            ))}
           </div>
         </ActivitySection>
       )}
