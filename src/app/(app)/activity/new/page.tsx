@@ -18,8 +18,8 @@ function parseNumber(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-// Optional prefill from query params (used by the Repeat flow, which advances
-// the date 7 days). With no params this is the plain "New activity" form.
+// Optional prefill from query params (used by the Repeat flow, dated by
+// repeatStartsAt). With no params this is the plain "New activity" form.
 function buildInitialData(params: {
   [key: string]: string | string[] | undefined;
 }): ActivityFormInitialData {
@@ -59,11 +59,13 @@ export default async function NewActivityPage({
     ? await hasAcceptedWaiver(supabase, user.id, "host")
     : false;
   const initialData = buildInitialData(params);
+  // Repeat from the profile: the post lands with the banner's link back.
+  const from = firstValue(params.from) === "profile" ? "profile" : undefined;
 
   async function handleSubmit(data: ActivityFormSubmitData) {
     "use server";
 
-    const { error, waiverRequired } = await createActivity(data);
+    const { error, waiverRequired } = await createActivity(data, { from });
     if (error) return { error, waiverRequired };
   }
 

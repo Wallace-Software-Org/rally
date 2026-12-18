@@ -1019,6 +1019,41 @@ describe("ActivityDetailView — posted banner (shared Banner)", () => {
     expect(screen.queryByText("Your activity is live.")).not.toBeInTheDocument();
     window.history.replaceState(null, "", "/");
   });
+
+  it("links back to the host's profile after a Repeat from the profile", () => {
+    window.history.replaceState(null, "", "/activity/x?posted=true&from=profile");
+    render(
+      <ActivityDetailView
+        activity={mockActivity}
+        participantWaiverAccepted={true}
+        userId="host-1"
+        showPostedBanner
+        postedFromProfile
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Back to your activities" }),
+    ).toHaveAttribute("href", "/profile/jakekline");
+    // Both flags are stripped, so a refresh shows neither.
+    expect(window.location.search).toBe("");
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("has no profile link for a plain post", () => {
+    render(
+      <ActivityDetailView
+        activity={mockActivity}
+        participantWaiverAccepted={true}
+        userId="host-1"
+        showPostedBanner
+      />,
+    );
+    expect(screen.getByText("Your activity is live.")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Back to your activities" }),
+    ).not.toBeInTheDocument();
+    window.history.replaceState(null, "", "/");
+  });
 });
 
 // ── Activity lifecycle (ends_at rule) ─────────────────────────────────────────

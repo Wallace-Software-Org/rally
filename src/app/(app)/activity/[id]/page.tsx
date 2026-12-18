@@ -113,6 +113,7 @@ export default async function ActivityPage({
     ? query.posted[0]
     : query.posted;
   const joinParam = Array.isArray(query.join) ? query.join[0] : query.join;
+  const fromParam = Array.isArray(query.from) ? query.from[0] : query.from;
   const supabase = await createClient();
 
   const {
@@ -195,6 +196,7 @@ export default async function ActivityPage({
       userId={userId}
       participantWaiverAccepted={participantWaiverAccepted}
       showPostedBanner={postedParam === "true"}
+      postedFromProfile={postedParam === "true" && fromParam === "profile"}
       autoOpenJoin={autoOpenJoin}
       needsProfileSetup={!profileIsComplete}
       viewerProfile={

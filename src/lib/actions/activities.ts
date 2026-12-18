@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { redirect, RedirectType } from "next/navigation";
 import { SPORT_KEYS } from "@/lib/utils/sport-config";
-import { nextWeeklyOccurrence } from "@/lib/utils/next-occurrence";
+import { repeatStartsAt } from "@/lib/utils/next-occurrence";
 import {
   DEFAULT_ACTIVITY_DURATION_MS,
   activityDurationMs,
@@ -167,7 +167,10 @@ export async function createActivity(data: {
   location_name: string;
   lat: number | null;
   lng: number | null;
-}): Promise<{ error: string | null; waiverRequired?: boolean }> {
+},
+  // Where the post started. Only "profile" (Repeat from the profile) is used.
+  options: { from?: string } = {},
+): Promise<{ error: string | null; waiverRequired?: boolean }> {
   const { supabase, user, error: authError } = await requireUser();
   if (authError) return { error: authError };
 
@@ -254,7 +257,14 @@ export async function createActivity(data: {
 
   revalidatePath("/");
   revalidatePath(`/activity/${activity.id}`);
-  redirect(`/activity/${activity.id}?posted=true`, RedirectType.replace);
+  // Replace, so Back from the new activity never shows the submitted form.
+  // from=profile (a Repeat opened from the profile) adds the banner's "Back to
+  // your activities" link; any other value is ignored.
+  const fromParam = options.from === "profile" ? "&from=profile" : "";
+  redirect(
+    `/activity/${activity.id}?posted=true${fromParam}`,
+    RedirectType.replace,
+  );
 }
 
 export async function updateActivity(
@@ -343,11 +353,14 @@ export async function cancelActivity(
   return { error: null };
 }
 
-// Repeat: open the create form pre-filled from an owned activity, with the date
-// advanced 7 days. It inserts nothing; the host reviews and posts through the
-// normal create flow.
+// Repeat: open the create form pre-filled from an owned activity, dated by
+// repeatStartsAt (one week after an upcoming or live source, the next
+// occurrence from now for an ended or cancelled one). It inserts nothing; the
+// host reviews and posts through the normal create flow. The redirect pushes,
+// so Back from the form returns to the page Repeat was opened from.
 export async function repeatActivity(
   activityId: string,
+  options: { from?: "profile" } = {},
 ): Promise<{ error: string | null }> {
   const { supabase, user, error: authError } = await requireUser();
   if (authError) return { error: authError };
@@ -357,7 +370,7 @@ export async function repeatActivity(
     .select(
       `
       title, sport, description, external_link, location_name, starts_at,
-      ends_at, visibility, max_participants, skill_level, lat, lng
+      ends_at, status, visibility, max_participants, skill_level, lat, lng
     `,
     )
     .eq("id", activityId)
@@ -374,7 +387,7 @@ export async function repeatActivity(
   params.set("skill_level", source.skill_level ?? "");
   params.set("visibility", source.visibility ?? "public");
   if (source.starts_at) {
-    const nextStart = nextWeeklyOccurrence(source.starts_at);
+    const nextStart = repeatStartsAt(source);
     params.set("starts_at", nextStart);
     // Same duration as the source (null ends_at counts as 1 hour).
     params.set(
@@ -390,6 +403,7 @@ export async function repeatActivity(
     params.set("max_participants", String(source.max_participants));
   }
   if (source.external_link) params.set("external_link", source.external_link);
+  if (options.from === "profile") params.set("from", "profile");
 
-  redirect(`/activity/new?${params.toString()}`, RedirectType.replace);
+  redirect(`/activity/new?${params.toString()}`, RedirectType.push);
 }

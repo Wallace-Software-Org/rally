@@ -22,7 +22,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({
   redirect,
-  RedirectType: { replace: "replace" },
+  RedirectType: { replace: "replace", push: "push" },
 }));
 // after() schedules the email side effects; no-op it here so these action tests
 // stay focused on the return contract and never run the email orchestration.
@@ -373,6 +373,29 @@ describe("createActivity host waiver gate", () => {
     );
   });
 
+  it("carries from=profile to the posted page, replacing the form entry", async () => {
+    const writes = mockCreateWrites();
+    serveTables(
+      fakeWaiverTable([
+        { user_id: "host-1", waiver_type: "host", version: WAIVERS.host.version },
+      ]),
+      writes,
+    );
+
+    await createActivity(validActivity(), { from: "profile" });
+    expect(redirect).toHaveBeenLastCalledWith(
+      "/activity/new-1?posted=true&from=profile",
+      "replace",
+    );
+
+    // Anything else is ignored.
+    await createActivity(validActivity(), { from: "https://evil.example" });
+    expect(redirect).toHaveBeenLastCalledWith(
+      "/activity/new-1?posted=true",
+      "replace",
+    );
+  });
+
   it("requires re-acceptance when the current version is raised", async () => {
     const waiver = WAIVERS.host;
     const original = waiver.version;
@@ -595,6 +618,53 @@ describe("repeatActivity", () => {
     // Next future Wednesday 17:00 after the controlled "now".
     expect(query.get("starts_at")).toBe("2026-07-08T17:00:00.000Z");
     expect(query.get("ends_at")).toBe("2026-07-08T19:00:00.000Z");
+    // Pushes, so Back from the form returns to where Repeat was opened.
+    expect(redirect.mock.calls[0][1]).toBe("push");
+    expect(query.get("from")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("repeats an upcoming source one week after its start, from the profile", async () => {
+    vi.useFakeTimers();
+    // Fri Dec 18; the source is Sun Dec 20, so "next occurrence" would be Dec 20.
+    vi.setSystemTime(new Date("2026-12-18T19:00:00.000Z"));
+    mockFrom.mockImplementation(() => ({
+      select: () => ({
+        eq: () => ({
+          eq: () => ({
+            single: () =>
+              Promise.resolve({
+                data: {
+                  title: "Sunday Runday",
+                  sport: "running",
+                  description: "",
+                  external_link: null,
+                  location_name: "Tempe Town Lake",
+                  starts_at: "2026-12-20T14:00:00.000Z",
+                  ends_at: "2026-12-20T15:30:00.000Z",
+                  status: "open",
+                  visibility: "public",
+                  max_participants: null,
+                  skill_level: "",
+                  lat: null,
+                  lng: null,
+                },
+              }),
+          }),
+        }),
+      }),
+    }));
+
+    await repeatActivity("src-2", { from: "profile" });
+
+    const [target, type] = redirect.mock.calls[0] as [string, string];
+    const query = new URLSearchParams(target.split("?")[1]);
+    expect(query.get("starts_at")).toBe("2026-12-27T14:00:00.000Z");
+    // The source's 90 minute duration carries over.
+    expect(query.get("ends_at")).toBe("2026-12-27T15:30:00.000Z");
+    expect(query.get("from")).toBe("profile");
+    expect(type).toBe("push");
+    vi.useRealTimers();
   });
 });
 

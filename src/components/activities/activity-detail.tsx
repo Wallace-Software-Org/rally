@@ -259,11 +259,14 @@ function LocationButton({
   );
 }
 
+const POSTED_COMPANION_PARAMS = ["from"] as const;
+
 export default function ActivityDetailView({
   activity,
   userId,
   participantWaiverAccepted,
   showPostedBanner: initialShowPostedBanner = false,
+  postedFromProfile = false,
   autoOpenJoin = false,
   needsProfileSetup = false,
   viewerProfile = null,
@@ -274,6 +277,9 @@ export default function ActivityDetailView({
   // version, as the server page saw it. Decides which join modal opens.
   participantWaiverAccepted: boolean;
   showPostedBanner?: boolean;
+  // Posted via Repeat from the profile (?from=profile): the posted banner links
+  // back to the host's profile so they can keep repeating.
+  postedFromProfile?: boolean;
   // Landed here from the logged-out quick-join OAuth flow (?join=true): open the
   // join modal instead of joining silently.
   autoOpenJoin?: boolean;
@@ -328,7 +334,12 @@ export default function ActivityDetailView({
   const [showPostedBanner, dismissPostedBanner] = useFlashParam(
     "posted",
     initialShowPostedBanner,
+    POSTED_COMPANION_PARAMS,
   );
+  const profileHref =
+    postedFromProfile && userId === activity.creator_id && activity.host.username
+      ? `/profile/${activity.host.username}`
+      : null;
   const [showJustJoinedBanner, setShowJustJoinedBanner] = useState(false);
   // Lifecycle (see activity-lifecycle). useNow() matches the server's request
   // time on the first render, then ticks, so the page flips to live or ended
@@ -723,6 +734,14 @@ export default function ActivityDetailView({
               </div>
               {userId && (
                 <div className="flex items-center justify-end gap-2 flex-none">
+                  {profileHref && (
+                    <Link
+                      href={profileHref}
+                      className="rounded-lg border border-brand-teal px-3 py-1.5 text-xs font-semibold text-brand-teal hover:bg-brand-teal/10 transition-colors duration-200 whitespace-nowrap"
+                    >
+                      Back to your activities
+                    </Link>
+                  )}
                   <button
                     onClick={handleShare}
                     className="rounded-lg border border-brand-teal px-3 py-1.5 text-xs font-semibold text-brand-teal hover:bg-brand-teal/10 transition-colors duration-200 whitespace-nowrap"

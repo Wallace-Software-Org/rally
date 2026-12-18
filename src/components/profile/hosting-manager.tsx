@@ -41,9 +41,9 @@ import { wereGoingText } from "@/lib/utils/activity-participants";
 // instagram_handle went with the group chat button.
 const PARTICIPANT_COLUMNS = "full_name, avatar_url, username";
 
-// Card action button: icon + label at every width. Three actions fit labelled
-// on mobile, so the row no longer drops to icons below md. Four bare icons were
-// hard to decode anyway.
+// Card action button: icon + label at every width for Edit, Copy link, and
+// Share to Story (bare icons were hard to decode). iconOnlyBelowMd drops the
+// label on phones (Repeat, the 4th action), and an aria-label then names it.
 function ActionButton({
   label,
   icon,
@@ -51,6 +51,9 @@ function ActionButton({
   href,
   onClick,
   style,
+  disabled,
+  iconOnlyBelowMd = false,
+  ariaLabel,
 }: {
   label: string;
   icon: ReactNode;
@@ -58,24 +61,50 @@ function ActionButton({
   href?: string;
   onClick?: () => void;
   style?: React.CSSProperties;
+  disabled?: boolean;
+  iconOnlyBelowMd?: boolean;
+  ariaLabel?: string;
 }) {
   const cls = `${tier} text-sm flex items-center justify-center gap-1.5`;
   const inner = (
     <>
       {icon}
-      {label}
+      {iconOnlyBelowMd ? (
+        <span className="hidden md:inline">{label}</span>
+      ) : (
+        label
+      )}
     </>
   );
-  // The label is visible text now, so it names the control on its own.
+  const name = iconOnlyBelowMd ? (ariaLabel ?? label) : ariaLabel;
   return href ? (
-    <Link href={href} className={cls} style={style}>
+    <Link href={href} className={cls} style={style} aria-label={name}>
       {inner}
     </Link>
   ) : (
-    <button onClick={onClick} className={cls} style={style}>
+    <button
+      onClick={onClick}
+      className={cls}
+      style={style}
+      disabled={disabled}
+      aria-label={name}
+    >
       {inner}
     </button>
   );
+}
+
+// Repeat opens the create form prefilled (see repeatActivity), marked as coming
+// from the profile so Back returns here and the posted banner links back.
+function useRepeat(activityId: string) {
+  const [repeating, setRepeating] = useState(false);
+  async function repeat() {
+    setRepeating(true);
+    // Redirects to the form on success; only returns here on error.
+    await repeatActivity(activityId, { from: "profile" });
+    setRepeating(false);
+  }
+  return [repeating, repeat] as const;
 }
 
 // ── Upcoming (open) management card ────────────────────────────────────────────
@@ -98,6 +127,7 @@ function UpcomingCard({
 
   const [showShareModal, setShowShareModal] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [repeating, handleRepeat] = useRepeat(activity.id);
   const live = getActivityPhase(activity, useNow()) === "live";
 
   const others = joinedCount(participants, hostId);
@@ -174,6 +204,15 @@ function UpcomingCard({
         label="Share to Story"
         icon={<ShareIcon size={16} />}
       />
+      {/* Repeat while upcoming or live queues the same slot a week later. */}
+      <ActionButton
+        onClick={handleRepeat}
+        disabled={repeating}
+        label={repeating ? "Repeating..." : "Repeat"}
+        ariaLabel="Repeat"
+        iconOnlyBelowMd
+        icon={<RefreshIcon size={16} />}
+      />
     </div>
   );
 
@@ -244,7 +283,7 @@ function PastCard({
   hostId: string;
   isOwner: boolean;
 }) {
-  const [repeating, setRepeating] = useState(false);
+  const [repeating, handleRepeat] = useRepeat(activity.id);
   const others = joinedCount(activity.participants, hostId);
   const cancelled = isCancelled(activity);
   const { date } = formatCardMeta(activity.starts_at);
@@ -255,13 +294,6 @@ function PastCard({
   ]
     .filter(Boolean)
     .join(" · ");
-
-  async function handleRepeat() {
-    setRepeating(true);
-    // Redirects to the new activity on success; only returns here on error.
-    await repeatActivity(activity.id);
-    setRepeating(false);
-  }
 
   // Repeat stays on cancelled rows: rebooking after a cancellation is real.
   return (

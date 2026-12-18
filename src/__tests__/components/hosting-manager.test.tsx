@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, within } from "@testing-library/react";
 import HostingManager from "@/components/profile/hosting-manager";
+import { repeatActivity } from "@/lib/actions/activities";
 import type { HostedActivity } from "@/types";
 
 vi.mock("next/link", () => ({
@@ -352,5 +353,55 @@ describe("HostingManager cancelled activities", () => {
     expect(screen.getByText("Upcoming (1)")).toBeInTheDocument();
     expect(screen.queryByText(/Past/)).not.toBeInTheDocument();
     expect(screen.queryByText("Cancelled run")).not.toBeInTheDocument();
+  });
+});
+
+describe("HostingManager Repeat on upcoming and live cards", () => {
+  const minutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+
+  it.each([
+    ["upcoming", {}],
+    ["live", { starts_at: minutes(-20), ends_at: minutes(40) }],
+  ])("shows Repeat on a %s host card, icon-only below md", (_, timing) => {
+    render(
+      <HostingManager
+        activities={[hosted(timing)]}
+        isOwner
+        hostId="host-1"
+      />,
+    );
+    const repeat = screen.getByRole("button", { name: "Repeat" });
+    // Label hidden on phones, shown from md; the aria-label names it there.
+    expect(repeat).toHaveAttribute("aria-label", "Repeat");
+    expect(within(repeat).getByText("Repeat")).toHaveClass("hidden", "md:inline");
+    // The other three actions stay labeled at every width.
+    const copy = screen.getByRole("button", { name: "Copy link" });
+    expect(copy.querySelector(".md\\:inline")).toBeNull();
+  });
+
+  it("opens the repeat form marked as coming from the profile", () => {
+    render(<HostingManager activities={[hosted({})]} isOwner hostId="host-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Repeat" }));
+    expect(repeatActivity).toHaveBeenCalledWith("a1", { from: "profile" });
+  });
+
+  it("past rows repeat from the profile too", () => {
+    render(
+      <HostingManager
+        activities={[hosted({ starts_at: minutes(-120), ends_at: minutes(-60) })]}
+        isOwner
+        hostId="host-1"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Past \(1\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Repeat" }));
+    expect(repeatActivity).toHaveBeenCalledWith("a1", { from: "profile" });
+  });
+
+  it("visitors get no Repeat", () => {
+    render(
+      <HostingManager activities={[hosted({})]} isOwner={false} hostId="host-1" />,
+    );
+    expect(screen.queryByRole("button", { name: "Repeat" })).not.toBeInTheDocument();
   });
 });
