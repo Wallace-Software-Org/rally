@@ -73,3 +73,22 @@ describe("Clear filters", () => {
     expect(screen.getAllByText(farActivity.title).length).toBeGreaterThan(0);
   });
 });
+
+describe("Mobile filter bar", () => {
+  it("pins the view toggle outside the scrolling pills, no affordance when they fit", () => {
+    const { container } = renderFeed();
+    const slot = container.querySelector("[data-view-toggle-slot]") as HTMLElement;
+    const fade = container.querySelector("[data-pill-fade]") as HTMLElement;
+    const scroller = fade.previousElementSibling as HTMLElement;
+
+    // The toggle sits beside the scroller, never inside it.
+    expect(scroller).toHaveClass("overflow-x-auto");
+    expect(scroller.contains(slot)).toBe(false);
+    expect(slot).toHaveClass("flex-none");
+    expect(slot.parentElement).toBe(scroller.parentElement!.parentElement);
+
+    // jsdom lays nothing out, so the pills "fit": fade and divider hidden.
+    expect(fade).toHaveClass("opacity-0");
+    expect(slot).toHaveClass("border-transparent");
+  });
+});

@@ -14,6 +14,7 @@ import {
   ACTIVITY_FULL_ERROR,
 } from "@/lib/utils/activity-participants";
 import { getActivityPhase } from "@/lib/utils/activity-lifecycle";
+import { useScrollMoreRight } from "@/hooks/use-scroll-more-right";
 import { useNow } from "@/hooks/use-now";
 import { activityDayKey } from "@/lib/utils/format-time";
 import { updateUserLocation } from "@/lib/actions/profiles";
@@ -115,6 +116,9 @@ export default function ActivityFeed({
     currentYearMonth(now),
   );
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  // Mobile filter bar: the pills scroll under the pinned view toggle.
+  const pillScrollRef = useRef<HTMLDivElement | null>(null);
+  const pillsMoreRight = useScrollMoreRight(pillScrollRef);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Coordinate key of the place whose grouped pin was tapped, or null. Only the
   // key is held: the activities are re-derived, so realtime and filter changes
@@ -496,14 +500,35 @@ export default function ActivityFeed({
         />
       )}
 
-      {/* ── Filter bar — mobile + md (< xl): one row of pills + view toggle,
-          horizontal scroll (hidden scrollbar) if they overflow, never wraps ── */}
-      <div className="xl:hidden flex-none relative z-10 border-b border-brand-border">
-        <div className="flex flex-nowrap items-center gap-2.5 px-4 py-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {filterPills}
-          <div className="ml-auto flex-none pl-1">
-            <ViewToggle value={view} onChange={changeView} />
+      {/* ── Filter bar — mobile + md (< xl): the pills scroll horizontally
+          (hidden scrollbar, never wraps) and the view toggle stays pinned on
+          the right. Only while the pills overflow and are not scrolled to
+          their end: a short fade at the pills' right edge and a divider on
+          the toggle's left (both always laid out, so nothing shifts). ── */}
+      <div className="xl:hidden flex-none relative z-10 border-b border-brand-border flex items-stretch">
+        <div className="relative flex-1 min-w-0">
+          <div
+            ref={pillScrollRef}
+            className="flex flex-nowrap items-center gap-2.5 pl-4 py-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {filterPills}
           </div>
+          {/* Scroll affordance: the documented exception to no-gradients. */}
+          <div
+            aria-hidden="true"
+            data-pill-fade
+            className={`pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-r from-transparent to-brand-bg transition-opacity duration-200 ${
+              pillsMoreRight ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        </div>
+        <div
+          data-view-toggle-slot
+          className={`flex-none flex items-center pl-3.5 pr-4 border-l-[0.5px] transition-colors duration-200 ${
+            pillsMoreRight ? "border-brand-border" : "border-transparent"
+          }`}
+        >
+          <ViewToggle value={view} onChange={changeView} />
         </div>
       </div>
 

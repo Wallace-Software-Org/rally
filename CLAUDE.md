@@ -44,6 +44,7 @@ Supabase (auth + postgres + realtime). Mapbox GL. Deployed on Vercel at rallytim
 
 - Light and dark mode native. No white backgrounds anywhere. No gradients, no shadows. Minimal and spacious.
 - Shadow exception: floating overlays (dropdown panels, menus, modals) may use the existing soft shadow so they lift off the page. Cards and buttons stay flat.
+- Gradient exception: the mobile feed filter bar's scroll fade (about 24px, transparent to brand bg at the pills' right edge, beside the pinned view toggle) is a functional scroll affordance. It shows only while the pills overflow and are not scrolled to their end (useScrollMoreRight). No decorative gradients.
 - Primary accent teal: #4A9B8E (canonical, also share card background). NOTE: an older #1D9E75 exists in stale notes; #4A9B8E is correct.
 - Logo: green dot + Rally wordmark, font-weight 600
 - Cards: beige surface bg, 0.5px borders, rounded
