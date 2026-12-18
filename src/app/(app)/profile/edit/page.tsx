@@ -5,7 +5,6 @@ import {
   getProfileById,
 } from "@/lib/queries/profiles";
 import EditProfileForm from "@/components/profile/edit-profile-form";
-import BackButton from "@/components/ui/back-button";
 import { getProfileUrlPrefix } from "@/lib/utils/site-url";
 
 export default async function EditProfilePage() {
@@ -29,12 +28,9 @@ export default async function EditProfilePage() {
   const profileUrlPrefix = getProfileUrlPrefix();
 
   return (
-    <>
-      <BackButton />
-      <EditProfileForm
-        profile={{ ...profile, notification_emails: notificationEmails }}
-        profileUrlPrefix={profileUrlPrefix}
-      />
-    </>
+    <EditProfileForm
+      profile={{ ...profile, notification_emails: notificationEmails }}
+      profileUrlPrefix={profileUrlPrefix}
+    />
   );
 }

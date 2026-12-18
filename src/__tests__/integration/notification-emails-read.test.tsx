@@ -31,7 +31,6 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/components/profile/edit-profile-form", () => ({ default: () => null }));
-vi.mock("@/components/ui/back-button", () => ({ default: () => null }));
 
 import { getMyNotificationEmails } from "@/lib/queries/profiles";
 import EditProfilePage from "@/app/(app)/profile/edit/page";
@@ -60,10 +59,10 @@ describe("getMyNotificationEmails", () => {
 describe("Edit profile page", () => {
   it("seeds notification_emails from the function, never a profiles select", async () => {
     rpc.mockResolvedValue({ data: false });
-    const el = (await EditProfilePage()) as React.ReactElement<{
-      children: React.ReactElement<{ profile: Record<string, unknown> }>[];
+    // The page renders the form directly (back lives in the top bar now).
+    const form = (await EditProfilePage()) as React.ReactElement<{
+      profile: Record<string, unknown>;
     }>;
-    const form = el.props.children[1];
     expect(form.props.profile.notification_emails).toBe(false);
     expect(form.props.profile.username).toBe("jane");
     for (const cols of selects) {

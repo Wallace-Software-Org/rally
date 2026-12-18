@@ -5,7 +5,6 @@ import ActivityForm, {
   type ActivityFormInitialData,
   type ActivityFormSubmitData,
 } from "@/components/activities/activity-form";
-import BackButton from "@/components/ui/back-button";
 
 function firstValue(value: string | string[] | undefined): string {
   if (Array.isArray(value)) return value[0] ?? "";
@@ -70,14 +69,11 @@ export default async function NewActivityPage({
   }
 
   return (
-    <>
-      <BackButton />
-      <ActivityForm
-        mode="new"
-        initialData={initialData}
-        hostWaiverAccepted={hostWaiverAccepted}
-        onSubmit={handleSubmit}
-      />
-    </>
+    <ActivityForm
+      mode="new"
+      initialData={initialData}
+      hostWaiverAccepted={hostWaiverAccepted}
+      onSubmit={handleSubmit}
+    />
   );
 }

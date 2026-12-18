@@ -92,7 +92,7 @@ Disabled buttons: hover rules scoped &:hover:not(:disabled), and disabled sets c
 
 - Toggle (role="switch"), Stepper (min/max clamped), Avatar (size prop, 1.5px brand border)
 - MetaIconSlot (src/components/ui/meta-icon-slot.tsx): the 16px icon column for header meta rows; with META_ROW_GAP (gap-2) it lines up the detail page's date / Happening now / location texts. Put any new meta row icon in it.
-- BackButton (xl:hidden): floating by default, with the page reserving room via page-with-back; variant="inline" on the activity detail page, where it shares the activity pill's row instead (no reserved band)
+- Back navigation: sub-page back lives in the top bar via the shared nav (NavBackButton in AppNav, before the logo), never floating or inline on a page. Which pages get it and their no-history fallback come from backFallbackHref (src/lib/utils/back-nav.ts); router.back() when canGoBackInApp(), else the fallback.
 - Icons in ui/icons/index.tsx; shared Chevron with open rotation
 - Profile card parts (src/components/profile/activity-card-parts.tsx): CardShell, CollapsibleSection, AvatarStrip, PastRow (compact Past row, cancelled variant with struck title + Cancelled tag), meta helpers. Hosting and Attending managers compose these; never fork card markup.
 - Use the shared spotsLeftText()/capacityLine() from activity-participants utils for spots labels ("Open" / "Full" / "1 spot left" / "N spots left"). Never build the string inline.

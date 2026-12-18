@@ -505,7 +505,7 @@ export default function ActivityForm({
       : "";
 
   return (
-    <div className="page-with-back xl:pt-0 flex-1 overflow-y-auto flex flex-col bg-brand-bg">
+    <div className="flex-1 overflow-y-auto flex flex-col bg-brand-bg">
       <div className="px-4 pt-6 pb-4 max-w-lg xl:max-w-5xl mx-auto w-full">
         <h1 className="text-xl font-semibold text-brand-text">{pageTitle}</h1>
       </div>

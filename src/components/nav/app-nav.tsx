@@ -4,6 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Logo } from "@/components/ui/logo";
 import type { Profile } from "@/types";
+import NavBackButton from "@/components/nav/nav-back-button";
+import { useTrackInAppHistory } from "@/hooks/use-in-app-history";
 
 function initials(name: string): string {
   return name
@@ -21,6 +23,12 @@ export default function AppNav({
   profile: Profile;
   userId: string | null;
 }) {
+  useTrackInAppHistory();
+
+  // Sub-pages put the back chevron before the logo (NavBackButton renders
+  // nothing on top-level pages). Back navigation lives only here.
+  const back = <NavBackButton ownUsername={profile?.username ?? null} />;
+
   const logo = (
     <Link href="/" className="flex items-center gap-2 flex-none">
       <Logo size={20} />
@@ -34,6 +42,7 @@ export default function AppNav({
     return (
       <header className="flex-none border-b border-brand-border bg-brand-bg">
         <div className="max-w-5xl xl:max-w-none mx-auto px-4 xl:px-6 h-14 flex items-center gap-3">
+          {back}
           {logo}
           <div className="flex-1" />
           <div className="flex items-center gap-2 flex-none">
@@ -58,6 +67,7 @@ export default function AppNav({
   return (
     <header className="flex-none border-b border-brand-border bg-brand-bg">
       <div className="max-w-5xl xl:max-w-none mx-auto px-4 xl:px-6 h-14 flex items-center gap-3">
+        {back}
         {logo}
 
         <div className="flex-1" />

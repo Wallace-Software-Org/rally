@@ -21,7 +21,6 @@ import MetaPill from "@/components/ui/meta-pill";
 import ShareStoryModal from "@/components/ui/share-story-modal";
 import GroupChatModal from "@/components/activities/group-chat-modal";
 import JoinConfirmModal from "@/components/activities/join-confirm-modal";
-import BackButton from "@/components/ui/back-button";
 import Avatar from "@/components/ui/avatar";
 import { EditIcon, MapPinIcon } from "@/components/ui/icons";
 import {
@@ -777,11 +776,7 @@ export default function ActivityDetailView({
           <div className="flex-1 max-w-2xl mx-auto px-4 md:px-6 xl:max-w-none xl:mx-0 xl:px-0 py-6 flex flex-col gap-6">
             {/* 1. Header */}
             <div className="flex flex-col gap-3">
-              {/* Below xl the back button shares the activity pill's row
-                  (inline, not floating), so no empty band sits above the
-                  header. At xl it is hidden and the row is just the pill. */}
               <div className="flex items-center gap-2.5">
-                <BackButton variant="inline" />
                 <ActivityPill sport={activity.sport} />
               </div>
               {/* Title and its meta rows are one group: tight 6px gaps inside,

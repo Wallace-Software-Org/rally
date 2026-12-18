@@ -1183,17 +1183,13 @@ describe("ActivityDetailView — lifecycle", () => {
 });
 
 describe("ActivityDetailView — header", () => {
-  it("puts the mobile back button on the activity pill's row, not floating", () => {
-    const { container } = renderAsViewer();
-    const back = screen.getByRole("button", { name: "Back" });
+  it("has no back button of its own; the pill row is just the pill", () => {
+    renderAsViewer();
+    // Back navigation lives in the top bar (AppNav), not on the page.
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     const pill = screen.getByText("Pickleball");
-    // Same row: the pill's row contains the back button.
-    expect(back.parentElement).toBe(pill.parentElement);
-    expect(back.parentElement).toHaveClass("flex", "items-center");
-    // Inline, hidden at xl, never fixed; no band reserved above the header.
-    expect(back).toHaveClass("xl:hidden");
-    expect(back.className).not.toMatch(/\bfixed\b/);
-    expect(container.querySelector(".page-with-back")).toBeNull();
+    const row = pill.closest(".flex.items-center")!;
+    expect(row.children).toHaveLength(1);
   });
 });
 

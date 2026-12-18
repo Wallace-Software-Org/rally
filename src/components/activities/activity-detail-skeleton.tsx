@@ -24,10 +24,8 @@ export function ParticipantStripSkeleton() {
 export function ActivityHeaderSkeleton() {
   return (
     <div className="flex flex-col gap-3">
-      {/* Back button (below xl) and activity pill share the first row, as in
-          the detail header. */}
+      {/* Activity pill row, as in the detail header. */}
       <div className="flex items-center gap-2.5">
-        <Skeleton className="xl:hidden w-8.5 h-8.5 rounded-full flex-none" />
         <Skeleton className="h-6 w-24 rounded-full" />
       </div>
       {/* Title and its meta rows group tightly, as in the detail header. */}

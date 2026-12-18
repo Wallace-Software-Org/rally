@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import BackButton from "@/components/ui/back-button";
 import LegalMarkdown from "@/components/ui/legal-markdown";
 import SiteFooter from "@/components/nav/site-footer";
 import { getLegalMarkdown } from "@/lib/legal-content";
@@ -17,14 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PrivacyPage() {
   const markdown = await getLegalMarkdown("privacy");
   return (
-    <>
-      <BackButton />
-      <div className="page-with-back flex-1 overflow-y-auto bg-brand-bg">
-        <article className="px-4 py-6 xl:py-8 max-w-2xl mx-auto w-full">
-          <LegalMarkdown markdown={markdown} />
-        </article>
-        <SiteFooter />
-      </div>
-    </>
+    <div className="flex-1 overflow-y-auto bg-brand-bg">
+      <article className="px-4 py-6 xl:py-8 max-w-2xl mx-auto w-full">
+        <LegalMarkdown markdown={markdown} />
+      </article>
+      <SiteFooter />
+    </div>
   );
 }

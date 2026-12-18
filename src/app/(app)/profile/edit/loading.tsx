@@ -25,7 +25,7 @@ function Divider() {
 export default function Loading() {
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-brand-bg overflow-hidden">
-      <div className="page-with-back flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto">
         <div className="px-4 pt-6 pb-4 max-w-lg mx-auto w-full">
           <h1 className="text-xl font-semibold text-brand-text">
             Edit profile

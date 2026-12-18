@@ -73,15 +73,6 @@ body {
   }
 }
 
-@utility page-with-back {
-  /* Matches the floating BackButton's top-[68px] so content clears it on mobile. */
-  padding-top: 42px;
-  /* BackButton is xl:hidden, so desktop needs no offset. */
-  @media (width >= 80rem) {
-    padding-top: 0;
-  }
-}
-
 /* Browser autofill paints its own fill and text color. An inset shadow covers
    the fill with the input color, and text-fill-color restores brand text; the
    long transition stops the autofill background from flashing in.
