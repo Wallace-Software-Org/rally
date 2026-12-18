@@ -34,8 +34,8 @@ import {
   isCancelled,
   joinedCount,
   hostParticipantLine,
-  cancelledParticipantLine,
 } from "@/lib/utils/hosting";
+import { wereGoingText } from "@/lib/utils/activity-participants";
 
 // Only what the card renders: the avatar strip reads full_name and avatar_url.
 // instagram_handle went with the group chat button.
@@ -246,7 +246,6 @@ function PastCard({
 }) {
   const [repeating, setRepeating] = useState(false);
   const others = joinedCount(activity.participants, hostId);
-  const cancelled = isCancelled(activity);
   const { date } = formatCardMeta(activity.starts_at);
   const meta = [date, activity.location_name || null, `${others} joined`]
     .filter(Boolean)
@@ -264,11 +263,7 @@ function PastCard({
       className="flex items-center justify-between gap-3 bg-brand-surface/70 rounded-xl border border-brand-border/80 px-4 py-3 opacity-[0.85]"
     >
       <div className="flex flex-col gap-0.5 min-w-0">
-        <p
-          className={`text-sm font-semibold truncate ${
-            cancelled ? "text-brand-muted line-through" : "text-brand-text"
-          }`}
-        >
+        <p className="text-sm font-semibold truncate text-brand-text">
           {activity.title}
         </p>
         <p className="text-xs text-brand-muted truncate">{meta}</p>
@@ -329,28 +324,14 @@ export default function HostingManager({
           <p className="text-sm text-brand-muted">Nothing coming up.</p>
         ) : (
           <div className="flex flex-col gap-3">
-            {upcoming.map((a) =>
-              isCancelled(a) ? (
-                <CancelledCard
-                  key={a.id}
-                  activity={a}
-                  footer={
-                    <p className="text-xs text-brand-muted">
-                      {cancelledParticipantLine(
-                        joinedCount(a.participants, hostId),
-                      )}
-                    </p>
-                  }
-                />
-              ) : (
-                <UpcomingCard
-                  key={a.id}
-                  activity={a}
-                  hostId={hostId}
-                  isOwner={isOwner}
-                />
-              ),
-            )}
+            {upcoming.map((a) => (
+              <UpcomingCard
+                key={a.id}
+                activity={a}
+                hostId={hostId}
+                isOwner={isOwner}
+              />
+            ))}
           </div>
         )}
       </ActivitySection>
@@ -364,14 +345,26 @@ export default function HostingManager({
           onToggle={() => setPastOpen((p) => !p)}
         >
           <div className="flex flex-col gap-2">
-            {past.map((a) => (
-              <PastCard
-                key={a.id}
-                activity={a}
-                hostId={hostId}
-                isOwner={isOwner}
-              />
-            ))}
+            {past.map((a) =>
+              isCancelled(a) ? (
+                <CancelledCard
+                  key={a.id}
+                  activity={a}
+                  footer={
+                    <p className="text-xs text-brand-muted">
+                      {wereGoingText(joinedCount(a.participants, hostId))}
+                    </p>
+                  }
+                />
+              ) : (
+                <PastCard
+                  key={a.id}
+                  activity={a}
+                  hostId={hostId}
+                  isOwner={isOwner}
+                />
+              ),
+            )}
           </div>
         </ActivitySection>
       )}

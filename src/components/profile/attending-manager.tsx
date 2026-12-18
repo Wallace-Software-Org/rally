@@ -193,7 +193,6 @@ function UpcomingCard({
 // ── Past card (compact) ───────────────────────────────────────────────────────
 
 function PastCard({ activity }: { activity: AttendedActivity }) {
-  const cancelled = isCancelled(activity);
   const { date } = formatCardMeta(activity.starts_at);
   const meta = [
     date,
@@ -208,11 +207,7 @@ function PastCard({ activity }: { activity: AttendedActivity }) {
       className="flex items-center justify-between gap-3 bg-brand-surface/70 rounded-xl border border-brand-border/80 px-4 py-3 opacity-[0.85]"
     >
       <div className="flex flex-col gap-0.5 min-w-0">
-        <p
-          className={`text-sm font-semibold truncate ${
-            cancelled ? "text-brand-muted line-through" : "text-brand-text"
-          }`}
-        >
+        <p className="text-sm font-semibold truncate text-brand-text">
           {activity.title}
         </p>
         <p className="text-xs text-brand-muted truncate">{meta}</p>
@@ -261,17 +256,9 @@ export default function AttendingManager({
           <p className="text-sm text-brand-muted">Nothing coming up.</p>
         ) : (
           <div className="flex flex-col gap-3">
-            {upcoming.map((a) =>
-              isCancelled(a) ? (
-                <CancelledCard
-                  key={a.id}
-                  activity={a}
-                  footer={<HostLine host={a.host} />}
-                />
-              ) : (
-                <UpcomingCard key={a.id} activity={a} isOwner={isOwner} />
-              ),
-            )}
+            {upcoming.map((a) => (
+              <UpcomingCard key={a.id} activity={a} isOwner={isOwner} />
+            ))}
           </div>
         )}
       </ActivitySection>
@@ -285,9 +272,17 @@ export default function AttendingManager({
           onToggle={() => setPastOpen((p) => !p)}
         >
           <div className="flex flex-col gap-2">
-            {past.map((a) => (
-              <PastCard key={a.id} activity={a} />
-            ))}
+            {past.map((a) =>
+              isCancelled(a) ? (
+                <CancelledCard
+                  key={a.id}
+                  activity={a}
+                  footer={<HostLine host={a.host} />}
+                />
+              ) : (
+                <PastCard key={a.id} activity={a} />
+              ),
+            )}
           </div>
         </ActivitySection>
       )}

@@ -61,6 +61,13 @@ export function spotsLeftText(
   return `${spotsLeft} spot${spotsLeft === 1 ? "" : "s"} left`;
 }
 
+// Who was going, for a cancelled activity's card. `others` excludes the host:
+// "No one else had joined", "1 person was going", "2 people were going".
+export function wereGoingText(others: number): string {
+  if (others === 0) return "No one else had joined";
+  return others === 1 ? "1 person was going" : `${others} people were going`;
+}
+
 export function getParticipantsWithHostFirst<
   Participant extends ParticipantWithProfile<Profile>,
   Profile,

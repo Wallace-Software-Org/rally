@@ -109,7 +109,11 @@ describe("AttendingManager card", () => {
         isOwner
       />,
     );
+    // A future cancelled activity sits in Past, so Upcoming matches the tab.
+    expect(screen.getByText("Upcoming (0)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Past \(1\)/ }));
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    expect(screen.getByText("Morning run")).toHaveClass("line-through");
     expect(
       screen.queryByRole("button", { name: "Leave" }),
     ).not.toBeInTheDocument();

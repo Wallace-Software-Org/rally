@@ -5,8 +5,8 @@ import {
   joinedCount,
   capacityLine,
   hostParticipantLine,
-  cancelledParticipantLine,
 } from "@/lib/utils/hosting";
+import { wereGoingText } from "@/lib/utils/activity-participants";
 import type { HostedActivity, HostParticipant } from "@/types";
 
 const NOW = new Date("2026-07-08T12:00:00Z").getTime();
@@ -45,14 +45,33 @@ describe("splitActivitiesByTime", () => {
     expect(past.map((a) => a.id)).toEqual(["past"]);
   });
 
-  it("keeps a cancelled future activity in upcoming", () => {
+  it("puts cancelled activities in past whatever their date", () => {
     const activities = [
       act({ id: "cancelled-future", starts_at: iso(24), status: "cancelled" }),
+      act({ id: "cancelled-live", starts_at: iso(-0.5), status: "cancelled" }),
       act({ id: "cancelled-past", starts_at: iso(-24), status: "cancelled" }),
+      act({ id: "open-future", starts_at: iso(48) }),
     ];
     const { upcoming, past } = splitActivitiesByTime(activities, NOW);
-    expect(upcoming.map((a) => a.id)).toEqual(["cancelled-future"]);
-    expect(past.map((a) => a.id)).toEqual(["cancelled-past"]);
+    expect(upcoming.map((a) => a.id)).toEqual(["open-future"]);
+    // Past stays newest-first by start, cancelled mixed in.
+    expect(past.map((a) => a.id)).toEqual([
+      "cancelled-future",
+      "cancelled-live",
+      "cancelled-past",
+    ]);
+  });
+
+  it("upcoming length always equals the tab count", () => {
+    const activities = [
+      act({ id: "c-future", starts_at: iso(24), status: "cancelled" }),
+      act({ id: "live", starts_at: iso(-0.5) }),
+      act({ id: "future", starts_at: iso(5) }),
+      act({ id: "ended", starts_at: iso(-5) }),
+    ];
+    const { upcoming } = splitActivitiesByTime(activities, NOW);
+    expect(upcoming).toHaveLength(upcomingOpenCount(activities, NOW));
+    expect(upcoming).toHaveLength(2);
   });
 
   it("orders upcoming soonest-first and past most-recent-first", () => {
@@ -167,10 +186,10 @@ describe("hostParticipantLine", () => {
   });
 });
 
-describe("cancelledParticipantLine", () => {
+describe("wereGoingText", () => {
   it("handles zero, one, and many", () => {
-    expect(cancelledParticipantLine(0)).toBe("No one had joined");
-    expect(cancelledParticipantLine(1)).toBe("1 person had joined");
-    expect(cancelledParticipantLine(3)).toBe("3 people had joined");
+    expect(wereGoingText(0)).toBe("No one else had joined");
+    expect(wereGoingText(1)).toBe("1 person was going");
+    expect(wereGoingText(2)).toBe("2 people were going");
   });
 });

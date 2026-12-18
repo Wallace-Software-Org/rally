@@ -246,3 +246,61 @@ describe("HostingManager — lifecycle", () => {
     expect(screen.getByText("Past (1)")).toBeInTheDocument();
   });
 });
+
+describe("HostingManager cancelled activities", () => {
+  const host = { id: "p1", user_id: "host-1", profiles: null };
+  const guest = (n: number) => ({ id: `g${n}`, user_id: `guest-${n}`, profiles: null });
+
+  it("puts a future cancelled activity under Past, not Upcoming", () => {
+    render(
+      <HostingManager
+        activities={[
+          hosted({ id: "c1", title: "Cancelled run", status: "cancelled" }),
+        ]}
+        isOwner
+        hostId="host-1"
+      />,
+    );
+    // Upcoming matches the tab count (upcomingOpenCount excludes cancelled).
+    expect(screen.getByText("Upcoming (0)")).toBeInTheDocument();
+    expect(screen.getByText("Past (1)")).toBeInTheDocument();
+    expect(screen.queryByText("Cancelled run")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Past \(1\)/ }));
+    const title = screen.getByText("Cancelled run");
+    expect(title).toHaveClass("line-through");
+    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+  });
+
+  it.each([
+    [[host], "No one else had joined"],
+    [[host, guest(1)], "1 person was going"],
+    [[host, guest(1), guest(2)], "2 people were going"],
+  ])("shows who was going on the cancelled card (%#)", (participants, text) => {
+    render(
+      <HostingManager
+        activities={[hosted({ status: "cancelled", participants })]}
+        isOwner
+        hostId="host-1"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Past \(1\)/ }));
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it("never shows cancelled activities to visitors", () => {
+    render(
+      <HostingManager
+        activities={[
+          hosted({ id: "c1", title: "Cancelled run", status: "cancelled" }),
+          hosted({ id: "o1", title: "Open run" }),
+        ]}
+        isOwner={false}
+        hostId="host-1"
+      />,
+    );
+    expect(screen.getByText("Upcoming (1)")).toBeInTheDocument();
+    expect(screen.queryByText(/Past/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Cancelled run")).not.toBeInTheDocument();
+  });
+});

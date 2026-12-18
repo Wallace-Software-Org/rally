@@ -5,13 +5,13 @@ import { getActivityPhase } from "@/lib/utils/activity-lifecycle";
 type Timed = { starts_at: string; ends_at?: string | null };
 
 // Split activities into upcoming and past by the lifecycle rule (see
-// activity-lifecycle): Upcoming is anything not yet ended, so a live activity
-// stays in Upcoming until its end; Past is ended. Cancelled activities follow
-// the same rule (shown cancelled in Upcoming until they would have ended).
-// Upcoming is soonest-first; Past is most-recent-first. Shared by Hosting and
-// Attending. `now` comes from useNow() so the first client render matches the
-// server.
-export function splitActivitiesByTime<T extends Timed>(
+// activity-lifecycle): Upcoming is open and not yet ended, so a live activity
+// stays in Upcoming until its end; Past is ended. Cancelled activities always
+// go to Past, whatever their date, so the Upcoming section count matches the
+// tab badge (upcomingOpenCount). Upcoming is soonest-first; Past is
+// most-recent-first by start. Shared by Hosting and Attending. `now` comes
+// from useNow() so the first client render matches the server.
+export function splitActivitiesByTime<T extends Timed & { status: string }>(
   activities: T[],
   now: number,
 ): { upcoming: T[]; past: T[] } {
@@ -19,7 +19,7 @@ export function splitActivitiesByTime<T extends Timed>(
   const past: T[] = [];
 
   for (const a of activities) {
-    if (getActivityPhase(a, now) === "ended") past.push(a);
+    if (isCancelled(a) || getActivityPhase(a, now) === "ended") past.push(a);
     else upcoming.push(a);
   }
 
@@ -96,10 +96,4 @@ export function hostParticipantLine(
     return { text: "Share the link to fill spots", tone: "muted" };
   }
   return capacityLine(participantCount, maxParticipants);
-}
-
-// The participant line for a cancelled host card.
-export function cancelledParticipantLine(others: number): string {
-  if (others === 0) return "No one had joined";
-  return `${others} ${others === 1 ? "person" : "people"} had joined`;
 }
